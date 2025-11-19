@@ -206,7 +206,7 @@ describe('EventQueue', () => {
       vi.useFakeTimers();
       const queue = createQueue({
         batchTimeoutMs: 100,
-        batchSize: 10 // Set batch size to handle all events in one flush
+        batchSize: 10, // Set batch size to handle all events in one flush
       });
       const events = Array.from({ length: 10 }, (_, i) =>
         createPendingEvent(`event${i}`)
