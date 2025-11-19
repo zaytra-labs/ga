@@ -190,6 +190,8 @@ describe('RetryController', () => {
       });
 
       const execution = controller.execute(operation);
+      // Prevent unhandled rejection
+      execution.catch(() => {});
 
       // Wait for first attempt to fail and start delay
       await vi.advanceTimersByTimeAsync(50);
@@ -220,6 +222,8 @@ describe('RetryController', () => {
       });
 
       const execution = controller.execute(operation);
+      // Prevent unhandled rejection
+      execution.catch(() => {});
       await vi.runAllTimersAsync();
 
       await expect(execution).rejects.toThrow(
@@ -241,6 +245,9 @@ describe('RetryController', () => {
 
       const execution1 = controller.execute(operation1);
       const execution2 = controller.execute(operation2);
+      // Prevent unhandled rejections
+      execution1.catch(() => {});
+      execution2.catch(() => {});
 
       // Abort after both start
       await vi.advanceTimersByTimeAsync(10);
@@ -266,6 +273,8 @@ describe('RetryController', () => {
       ];
 
       const executions = operations.map((op) => controller.execute(op));
+      // Prevent unhandled rejections
+      executions.forEach((exec) => exec.catch(() => {}));
 
       // Wait for all to start delays
       await vi.advanceTimersByTimeAsync(50);
