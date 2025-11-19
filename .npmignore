@@ -1,0 +1,70 @@
+# Source files
+src/
+*.ts
+*.tsx
+!*.d.ts
+
+# Build configuration
+tsconfig.json
+tsconfig.*.json
+vitest.config.*
+vite.config.*
+
+# Testing
+*.test.*
+*.spec.*
+coverage/
+.nyc_output/
+*.lcov
+
+# Development tools
+.eslintrc*
+.prettierrc*
+.eslintignore
+.prettierignore
+.editorconfig
+
+# Version control
+.git/
+.gitignore
+.github/
+.gitattributes
+
+# Dependencies
+node_modules/
+yarn.lock
+package-lock.json
+pnpm-lock.yaml
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-*
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tmp
+*.temp
+
+# Documentation (if not needed in package)
+# Uncomment if you don't want to include docs
+# docs/
+# CHANGELOG.md
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+.circleci/
