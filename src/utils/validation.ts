@@ -1,4 +1,5 @@
 import type { EventPayload } from '../types/common';
+import { ITEMS_PARAMETER } from './sanitize';
 
 /**
  * Error thrown when validation fails.
@@ -19,6 +20,7 @@ export class ValidationError extends Error {
 const MAX_EVENT_NAME_LENGTH = 40;
 const MAX_PARAMETER_NAME_LENGTH = 40;
 const MAX_PARAMETER_VALUE_LENGTH = 100;
+const MAX_ITEMS = 200;
 
 const MEASUREMENT_ID_REGEX = /^[Gg]-[A-Za-z0-9]+$/;
 const EVENT_NAME_REGEX = /^[a-zA-Z][a-zA-Z0-9_.]*$/;
@@ -85,6 +87,7 @@ export function validateEventName(name: string) {
  * - Parameter names: max 40 chars, must start with letter
  * - Parameter values: max 100 chars for strings, max nesting depth of 2
  * - Supports primitives, Dates, and arrays of primitives
+ * - `items` is an array of at most 200 flat objects (GA4 ecommerce items)
  *
  * @public
  */
@@ -104,8 +107,68 @@ export function validateParameters(params: Record<string, unknown>) {
       );
     }
 
+    if (key === ITEMS_PARAMETER) {
+      validateItems(value);
+      return;
+    }
+
     // Validate parameter value
     validateParameterValue(key, value);
+  });
+}
+
+/**
+ * GA4 ecommerce items: at most 200 flat objects whose values are primitives.
+ */
+function validateItems(value: unknown) {
+  if (value === null || value === undefined) {
+    return;
+  }
+  if (!Array.isArray(value)) {
+    throw new ValidationError('items must be an array', {
+      key: ITEMS_PARAMETER,
+    });
+  }
+  if (value.length > MAX_ITEMS) {
+    throw new ValidationError(`items exceeds maximum of ${MAX_ITEMS}`, {
+      key: ITEMS_PARAMETER,
+      length: value.length,
+    });
+  }
+  value.forEach((item, index) => {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+      throw new ValidationError('Each item must be an object', {
+        key: ITEMS_PARAMETER,
+        index,
+      });
+    }
+    Object.entries(item as Record<string, unknown>).forEach(
+      ([field, fieldValue]) => {
+        if (!PARAMETER_NAME_REGEX.test(field)) {
+          throw new ValidationError('Invalid item parameter name format', {
+            key: ITEMS_PARAMETER,
+            index,
+            field,
+          });
+        }
+        if (!isPrimitive(fieldValue)) {
+          throw new ValidationError('Item parameter values must be primitives', {
+            key: ITEMS_PARAMETER,
+            index,
+            field,
+          });
+        }
+        if (
+          typeof fieldValue === 'string' &&
+          fieldValue.length > MAX_PARAMETER_VALUE_LENGTH
+        ) {
+          throw new ValidationError(
+            `Item parameter value exceeds maximum length of ${MAX_PARAMETER_VALUE_LENGTH}`,
+            { key: ITEMS_PARAMETER, index, field, length: fieldValue.length }
+          );
+        }
+      }
+    );
   });
 }
 

@@ -143,6 +143,31 @@ describe('validation', () => {
     });
   });
 
+  describe('validateParameters items', () => {
+    it('accepts an array of flat item objects', () => {
+      expect(() =>
+        validateParameters({
+          items: [{ item_id: 'a', price: 1, quantity: 1 }],
+        })
+      ).not.toThrow();
+    });
+
+    it('rejects nested values inside an item', () => {
+      expect(() =>
+        validateParameters({ items: [{ item_id: 'a', extra: { x: 1 } }] })
+      ).toThrow('Item parameter values must be primitives');
+    });
+
+    it('rejects more than 200 items', () => {
+      const items = Array.from({ length: 201 }, (_, i) => ({
+        item_id: String(i),
+      }));
+      expect(() => validateParameters({ items })).toThrow(
+        'items exceeds maximum of 200'
+      );
+    });
+  });
+
   describe('validateEventPayload', () => {
     it('validates complete payload', () => {
       expect(() =>
