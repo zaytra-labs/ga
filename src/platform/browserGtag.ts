@@ -164,9 +164,12 @@ export class BrowserGtagAdapter implements GAPlatformAdapter {
     }
 
     if (typeof window.gtag !== 'function') {
-      window.gtag = function gtagWrapper(...args: unknown[]) {
-        dataLayer.push(args);
-      };
+      // gtag.js reads only Arguments objects from the dataLayer: an array pushed
+      // here would be ignored, so the shim pushes `arguments` as Google's snippet does.
+      window.gtag = function gtag() {
+        // eslint-disable-next-line prefer-rest-params
+        dataLayer.push(arguments);
+      } as NonNullable<Window['gtag']>;
     }
   }
 
