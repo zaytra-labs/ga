@@ -20,6 +20,12 @@ export class ValidationError extends Error {
 const MAX_EVENT_NAME_LENGTH = 40;
 const MAX_PARAMETER_NAME_LENGTH = 40;
 const MAX_PARAMETER_VALUE_LENGTH = 100;
+/** GA4 accepts longer values for these page parameters. */
+const PARAMETER_VALUE_LENGTH_BY_KEY: Readonly<Record<string, number>> = {
+  page_location: 1000,
+  page_referrer: 420,
+  page_title: 300,
+};
 const MAX_ITEMS = 200;
 
 const MEASUREMENT_ID_REGEX = /^[Gg]-[A-Za-z0-9]+$/;
@@ -85,7 +91,8 @@ export function validateEventName(name: string) {
  * @remarks
  * Validates parameter names and values according to GA4 limits:
  * - Parameter names: max 40 chars, must start with letter
- * - Parameter values: max 100 chars for strings, max nesting depth of 2
+ * - Parameter values: max 100 chars for strings (page_location 1000,
+ *   page_referrer 420, page_title 300), max nesting depth of 2
  * - Supports primitives, Dates, and arrays of primitives
  * - `items` is an array of at most 200 flat objects (GA4 ecommerce items)
  *
@@ -183,9 +190,11 @@ function validateParameterValue(key: string, value: unknown, depth = 0): void {
   }
 
   if (typeof value === 'string') {
-    if (value.length > MAX_PARAMETER_VALUE_LENGTH) {
+    const maxLength =
+      PARAMETER_VALUE_LENGTH_BY_KEY[key] ?? MAX_PARAMETER_VALUE_LENGTH;
+    if (value.length > maxLength) {
       throw new ValidationError(
-        `Parameter value exceeds maximum length of ${MAX_PARAMETER_VALUE_LENGTH}`,
+        `Parameter value exceeds maximum length of ${maxLength}`,
         { key, length: value.length }
       );
     }

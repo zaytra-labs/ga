@@ -143,6 +143,26 @@ describe('validation', () => {
     });
   });
 
+  describe('validateParameters page limits', () => {
+    it('accepts a page_location up to 1000 characters', () => {
+      expect(() =>
+        validateParameters({ page_location: 'x'.repeat(1000) })
+      ).not.toThrow();
+    });
+
+    it('rejects a page_location over 1000 characters', () => {
+      expect(() =>
+        validateParameters({ page_location: 'x'.repeat(1001) })
+      ).toThrow('maximum length of 1000');
+    });
+
+    it('keeps the 100 character limit for other parameters', () => {
+      expect(() => validateParameters({ label: 'x'.repeat(101) })).toThrow(
+        'maximum length of 100'
+      );
+    });
+  });
+
   describe('validateParameters items', () => {
     it('accepts an array of flat item objects', () => {
       expect(() =>
