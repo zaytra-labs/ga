@@ -108,6 +108,11 @@ export interface GA4Config {
    */
   consent?: ConsentState;
   /**
+   * Storage of purchase transaction IDs, e.g. `window.localStorage`, so that a
+   * reloaded confirmation page does not send a purchase again. In memory by default.
+   */
+  transactionStorage?: Pick<Storage, 'getItem' | 'setItem'>;
+  /**
    * Disable analytics tracking.
    * @defaultValue false
    */

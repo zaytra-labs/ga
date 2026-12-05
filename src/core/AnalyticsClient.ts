@@ -145,6 +145,15 @@ export class AnalyticsClient {
   }
 
   /**
+   * Gets the current configuration.
+   *
+   * @returns The configuration the client was created or last updated with.
+   */
+  getConfig(): Readonly<GA4Config> {
+    return this.config;
+  }
+
+  /**
    * Updates the client configuration.
    *
    * @param patch - Partial configuration to merge with existing config.
