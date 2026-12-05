@@ -44,7 +44,7 @@ import { getMeasurementId } from './utils';
  * @public
  */
 export class CommerceTracker {
-  private readonly transactionRegistry = new TransactionRegistry();
+  private readonly transactionRegistry: TransactionRegistry;
 
   /**
    * Creates a new CommerceTracker instance.
@@ -57,8 +57,17 @@ export class CommerceTracker {
     private readonly onDuplicateWarning: (
       message: string
     ) => void = console.warn
-  ) {}
+  ) {
+    this.transactionRegistry = new TransactionRegistry(
+      undefined,
+      client.getConfig().transactionStorage
+    );
+  }
 
+  /**
+   * Tracks a purchase once per transaction ID; a duplicate within the TTL is not
+   * sent. The queue is flushed at once: a redirect may follow the purchase.
+   */
   purchase(
     params: Omit<PurchaseEventParams, 'measurementId'> & {
       measurementId?: string;
@@ -71,13 +80,15 @@ export class CommerceTracker {
       ...params,
       measurementId,
     };
-    return this.client.track(
-      buildPurchaseEvent(
-        fullParams,
-        this.transactionRegistry,
-        this.onDuplicateWarning
-      )
-    );
+    if (!this.transactionRegistry.claim(params.transactionId)) {
+      this.onDuplicateWarning(
+        `[GA] duplicate transaction not sent: ${params.transactionId}`
+      );
+      return Promise.resolve();
+    }
+    return this.client.track(buildPurchaseEvent(fullParams), {
+      forceFlush: true,
+    });
   }
 
   addToCart(

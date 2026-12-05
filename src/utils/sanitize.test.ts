@@ -194,4 +194,18 @@ describe('sanitizeParameters', () => {
       enabled: false,
     });
   });
+
+  it('keeps ecommerce items as flat objects', () => {
+    const result = sanitizeParameters({
+      items: [
+        { item_id: 'a', price: 10, quantity: 2, nested: { x: 1 }, token: 't' },
+        'not-an-item',
+        { item_id: 'b', item_category: 'c' },
+      ],
+    });
+    expect(result.items).toEqual([
+      { item_id: 'a', price: 10, quantity: 2 },
+      { item_id: 'b', item_category: 'c' },
+    ]);
+  });
 });

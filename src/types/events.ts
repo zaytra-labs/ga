@@ -24,6 +24,10 @@ export interface PageEventParams extends Record<string, unknown> {
    * Page language.
    */
   language?: string;
+  /**
+   * Additional parameters, e.g. a page type.
+   */
+  extraParams?: Record<string, unknown>;
 }
 
 /**

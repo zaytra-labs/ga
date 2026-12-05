@@ -420,6 +420,17 @@ describe('domain functions', () => {
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('T123'));
     });
 
+    it('keeps claimed transactions in the given storage', () => {
+      const store = new Map<string, string>();
+      const storage = {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, value: string) => void store.set(key, value),
+      };
+      expect(new TransactionRegistry(undefined, storage).claim('T1')).toBe(true);
+      // A new registry, as after a page reload, reads the stored ID
+      expect(new TransactionRegistry(undefined, storage).claim('T1')).toBe(false);
+    });
+
     it('does not warn on unique transactions', () => {
       const warn = vi.fn();
       registry.guard('T123', warn);

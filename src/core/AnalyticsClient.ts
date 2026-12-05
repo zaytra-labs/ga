@@ -2,9 +2,11 @@ import { type GAPlatformAdapter } from '../types/platform';
 import {
   type AnalyticsClientHooks,
   type AnalyticsStateSnapshot,
+  type ConsentState,
   type EventPayload,
   type FlushOptions,
   type GA4Config,
+  type GtagCommand,
   type TrackOptions,
 } from '../types/common';
 import { canTrack } from '../utils/canTrack';
@@ -140,6 +142,15 @@ export class AnalyticsClient {
       measurementId: this.config.measurementId,
       isReady: this.state.status === 'ready',
     };
+  }
+
+  /**
+   * Gets the current configuration.
+   *
+   * @returns The configuration the client was created or last updated with.
+   */
+  getConfig(): Readonly<GA4Config> {
+    return this.config;
   }
 
   /**
@@ -336,6 +347,35 @@ export class AnalyticsClient {
   }
 
   /**
+   * Updates Consent Mode state (`gtag('consent', 'update', state)`).
+   *
+   * @param state - Consent state chosen by the user.
+   */
+  updateConsent(state: ConsentState): void {
+    this.command('consent', 'update', state);
+  }
+
+  /**
+   * Sets the GA4 user ID for subsequent events; `null` clears it.
+   *
+   * @param userId - Stable, non-personal user identifier.
+   */
+  setUserId(userId: string | null): void {
+    this.command('set', { user_id: userId });
+  }
+
+  /**
+   * Sets GA4 user properties for subsequent events; a `null` value clears one.
+   *
+   * @param properties - User properties by name.
+   */
+  setUserProperties(
+    properties: Record<string, string | number | boolean | null>
+  ): void {
+    this.command('set', 'user_properties', properties);
+  }
+
+  /**
    * Flushes queued events.
    *
    * @param options - Flush options.
@@ -362,6 +402,17 @@ export class AnalyticsClient {
     this.retryStrategy.abort?.();
     try {
       this.adapter.destroy(this.config);
+    } catch (error) {
+      this.handleError(normalizeError(error));
+    }
+  }
+
+  private command(command: GtagCommand, ...args: unknown[]) {
+    if (this.config.disabled || this.state.status === 'destroyed') {
+      return;
+    }
+    try {
+      this.adapter.command?.(this.config, command, ...args);
     } catch (error) {
       this.handleError(normalizeError(error));
     }

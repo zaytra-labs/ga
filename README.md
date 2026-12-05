@@ -1,852 +1,277 @@
 # @shopana/ga
 
-> 🚀 A modern, type-safe, and performance-optimized Google Analytics 4 (GA4) tracking library for React and Next.js applications.
+A TypeScript library for sending Google Analytics 4 events from React applications.
+It provides a browser `gtag.js` adapter, an SSR no-op adapter, typed event builders,
+React hooks, an event queue, and retries for adapter errors.
 
-[![npm version](https://img.shields.io/npm/v/@shopana/ga.svg)](https://www.npmjs.com/package/@shopana/ga)
-[![License](https://img.shields.io/npm/l/@shopana/ga.svg)](https://github.com/shopanaio/ga/blob/main/LICENSE)
-[![CI](https://github.com/shopanaio/ga/actions/workflows/ci.yml/badge.svg)](https://github.com/shopanaio/ga/actions/workflows/ci.yml)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg)](https://www.typescriptlang.org/)
+[![CI](https://github.com/zaytra-labs/ga/actions/workflows/ci.yml/badge.svg)](https://github.com/zaytra-labs/ga/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-## ✨ Features
+## Installation
 
-- 🎯 **Type-Safe**: Full TypeScript support with comprehensive type definitions
-- ⚡ **Performance Optimized**: Automatic event batching and intelligent retry mechanisms
-- 🔄 **SSR Ready**: Seamless support for Next.js and server-side rendering
-- 🛒 **Ecommerce Tracking**: Complete GA4 ecommerce event tracking out of the box
-- 🎬 **Rich Event Support**: Page views, video tracking, content engagement, error tracking, and more
-- 🔍 **Debug Mode**: Built-in debug channel for development and troubleshooting
-- 🎣 **React Hooks**: Intuitive React hooks for easy integration
-- 🛡️ **Production Ready**: Robust error handling and validation
-- 📦 **Tree Shakeable**: Optimized bundle size with ES modules
-- 🔌 **Extensible**: Platform adapter pattern for custom implementations
-
-## 📦 Installation
-
-```bash
+```sh
 npm install @shopana/ga
 # or
 yarn add @shopana/ga
-# or
-pnpm add @shopana/ga
 ```
 
-## 🚀 Quick Start
+React is a peer dependency. The package declares React `>=16.8.0` and Node.js
+`>=18.0.0`; its development dependencies currently use React 19.2.0. The package
+version remains `0.0.1-alpha`. Changes on `shopana-internal` are described under
+[Unreleased](CHANGELOG.md#unreleased); the branch is not a new npm release.
 
-### React / Next.js Setup
+## Quick start
 
-Wrap your application with `GAProvider`:
-
-```tsx
-import { GAProvider } from "@shopana/ga/react";
-import { App } from "./App";
-
-function Root() {
-  return (
-    <GAProvider
-      config={{
-        measurementId: "G-XXXXXXXXXX",
-      }}
-    >
-      <App />
-    </GAProvider>
-  );
-}
-```
-
-### Track Page Views
+Mount one provider above all analytics consumers. The following example tracks
+page views explicitly, using route values supplied by the application:
 
 ```tsx
-import { useGATracker } from "@shopana/ga/react";
+import type { ReactNode } from 'react';
+import type { GA4Config } from '@shopana/ga';
+import { GAProvider, useLocationPageView } from '@shopana/ga/react';
 
-function ProductPage() {
-  const tracker = useGATracker();
+const config: GA4Config = {
+  measurementId: 'G-XXXXXXXXXX',
+  gtagConfig: { send_page_view: false },
+  defaultParams: { app_version: '1.0.0' },
+};
 
-  useEffect(() => {
-    tracker.pageView({
-      page_title: "Product Page",
-      page_location: window.location.href,
-      page_path: "/product/123",
-    });
-  }, []);
-
-  return <div>Product Page</div>;
-}
-```
-
-### Automatic Page View Tracking (Next.js)
-
-```tsx
-import { useAutoPageView } from "@shopana/ga/react";
-import { useRouter } from "next/router";
-
-function MyApp({ Component, pageProps }) {
-  const router = useRouter();
-  useAutoPageView(router);
-
-  return <Component {...pageProps} />;
-}
-```
-
-## 🔄 Server-Side Rendering (SSR) & Next.js
-
-The library is fully compatible with server-side rendering and Next.js. It automatically detects the environment and uses the appropriate adapter.
-
-### How It Works
-
-The library automatically detects whether it's running in a browser or server environment:
-
-- **Browser**: Uses `BrowserGtagAdapter` to send events to Google Analytics
-- **Server (SSR)**: Uses `ServerNoopAdapter` which safely does nothing, preventing errors
-
-This means you can use the same code in both environments without any additional configuration.
-
-### Next.js Setup
-
-#### Pages Router (Next.js 12 and earlier)
-
-```tsx
-// pages/_app.tsx
-import { GAProvider } from "@shopana/ga/react";
-import { useRouter } from "next/router";
-import { useAutoPageView } from "@shopana/ga/react";
-
-function MyApp({ Component, pageProps }) {
-  const router = useRouter();
-  useAutoPageView(router);
-
-  return (
-    <GAProvider
-      config={{
-        measurementId: "G-XXXXXXXXXX",
-      }}
-    >
-      <Component {...pageProps} />
-    </GAProvider>
-  );
-}
-
-export default MyApp;
-```
-
-#### App Router (Next.js 13+)
-
-```tsx
-// app/layout.tsx
-"use client";
-
-import { GAProvider } from "@shopana/ga/react";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
-import { useGATracker } from "@shopana/ga/react";
-
-function PageViewTracker() {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const tracker = useGATracker();
-
-  useEffect(() => {
-    const url = pathname + (searchParams?.toString() ? `?${searchParams.toString()}` : "");
-    tracker.pageView({
-      page_path: pathname,
-      page_location: typeof window !== "undefined" ? window.location.href : url,
-    });
-  }, [pathname, searchParams, tracker]);
-
+function PageViews({ pathname, search }: { pathname: string; search: string }) {
+  useLocationPageView(pathname + search, () => ({
+    path: pathname,
+    location: window.location.href,
+    title: document.title,
+  }));
   return null;
 }
 
-export default function RootLayout({ children }) {
+export function Analytics({
+  pathname,
+  search,
+  children,
+}: {
+  pathname: string;
+  search: string;
+  children: ReactNode;
+}) {
   return (
-    <html>
-      <body>
-        <GAProvider
-          config={{
-            measurementId: "G-XXXXXXXXXX",
-          }}
-        >
-          <PageViewTracker />
-          {children}
-        </GAProvider>
-      </body>
-    </html>
+    <GAProvider config={config}>
+      <PageViews pathname={pathname} search={search} />
+      {children}
+    </GAProvider>
   );
 }
 ```
 
-### SSR Safety
+Replace the measurement ID with your web stream's ID and update `pathname` and
+`search` from your router. Hooks must run in a **child of `GAProvider`**, rather
+than in the component that returns the provider.
 
-The library is safe to use in SSR environments:
+For explicit page views, also disable **Page changes based on browser history
+events** in the stream's Enhanced Measurement settings. `send_page_view: false`
+only disables the page view sent by `gtag('config')`; it does not disable history
+tracking. Use one page-view mechanism per application. See
+[Google's page-view guidance](https://developers.google.com/analytics/devguides/collection/ga4/views).
 
-- ✅ No errors when rendering on the server
-- ✅ Events are only sent from the browser
-- ✅ Automatic environment detection
-- ✅ No hydration mismatches
+See the [integration guide](docs/integration.md) for Next.js, consent updates,
+purchase persistence, custom adapters, and troubleshooting.
 
-### Manual Adapter Selection
+## Track events
 
-If you need to manually control the adapter (e.g., for testing), you can provide a custom adapter factory:
+### Page views and purchases
 
-```tsx
-import { ServerNoopAdapter } from "@shopana/ga";
-
-<GAProvider
-  config={{ measurementId: "G-XXXXXXXXXX" }}
-  adapterFactory={() => new ServerNoopAdapter()}
->
-  {children}
-</GAProvider>
-```
-
-## 📚 Usage Examples
-
-### Ecommerce Tracking
+The tracker accepts `title`, `path`, `location`, `referrer`, and `transactionId`.
+It maps them to GA4 wire parameters such as `page_title` and `transaction_id`.
+Do not pass those wire names in place of the typed input fields.
 
 ```tsx
-import { useGATracker } from "@shopana/ga/react";
+import { useGATracker } from '@shopana/ga/react';
 
-function CheckoutButton() {
+export function PurchaseButton() {
   const tracker = useGATracker();
 
-  const handlePurchase = async () => {
+  async function trackConfirmedPurchase() {
     await tracker.purchase({
-      transaction_id: "T12345",
+      transactionId: 'order-123',
+      currency: 'USD',
       value: 29.99,
-      currency: "USD",
       items: [
         {
-          item_id: "SKU123",
-          item_name: "Product Name",
+          item_id: 'sku-123',
+          item_name: 'Product name',
           price: 29.99,
           quantity: 1,
         },
       ],
     });
-  };
-
-  return <button onClick={handlePurchase}>Complete Purchase</button>;
-}
-```
-
-### Add to Cart
-
-```tsx
-const tracker = useGATracker();
-
-tracker.addToCart({
-  currency: "USD",
-  value: 19.99,
-  items: [
-    {
-      item_id: "SKU456",
-      item_name: "Another Product",
-      price: 19.99,
-      quantity: 1,
-    },
-  ],
-});
-```
-
-### Custom Events
-
-```tsx
-const tracker = useGATracker();
-
-tracker.trackEvent("custom_event_name", {
-  custom_parameter: "value",
-  another_param: 123,
-});
-```
-
-### Video Tracking
-
-```tsx
-const tracker = useGATracker();
-
-// Video start
-tracker.videoStart({
-  video_title: "Introduction Video",
-  video_url: "https://example.com/video.mp4",
-});
-
-// Video progress (e.g., at 25%, 50%, 75%)
-tracker.videoProgress({
-  video_title: "Introduction Video",
-  video_url: "https://example.com/video.mp4",
-  video_percent: 50,
-});
-
-// Video complete
-tracker.videoComplete({
-  video_title: "Introduction Video",
-  video_url: "https://example.com/video.mp4",
-});
-```
-
-### Error Tracking
-
-```tsx
-const tracker = useGATracker();
-
-tracker.exception({
-  description: "Failed to load user data",
-  fatal: false,
-});
-```
-
-### Authentication Events
-
-```tsx
-const tracker = useGATracker();
-
-// Login
-tracker.trackAuth("login", {
-  method: "email",
-});
-
-// Sign up
-tracker.trackAuth("sign_up", {
-  method: "google",
-});
-```
-
-### Engagement Events
-
-```tsx
-const tracker = useGATracker();
-
-// Track user engagement (scroll, click, etc.)
-tracker.engagement({
-  engagementType: "scroll",
-  value: 5000, // milliseconds
-});
-```
-
-### Timing Events
-
-```tsx
-const tracker = useGATracker();
-
-// Track custom timing events
-tracker.timingComplete({
-  name: "page_load",
-  value: 1200, // milliseconds
-  event_category: "performance",
-});
-```
-
-## ⚙️ Configuration
-
-### Basic Configuration
-
-```tsx
-<GAProvider
-  config={{
-    measurementId: "G-XXXXXXXXXX",
-    defaultParams: {
-      // Global parameters sent with every event
-      app_version: "1.0.0",
-      environment: "production",
-    },
-  }}
->
-  {children}
-</GAProvider>
-```
-
-### Advanced Configuration
-
-```tsx
-<GAProvider
-  config={{
-    measurementId: "G-XXXXXXXXXX",
-    dataLayerName: "dataLayer", // Custom dataLayer name
-    disabled: false, // Set to true to disable tracking
-    defaultParams: {
-      // Default parameters for all events
-    },
-    features: {
-      batching: {
-        enabled: true, // Enable event batching
-        size: 10, // Batch size
-        timeoutMs: 5000, // Batch timeout in milliseconds
-      },
-      retries: {
-        enabled: true, // Enable retry on failure
-        maxAttempts: 3, // Maximum retry attempts
-        delayMs: 1000, // Delay between retries
-        jitterRatio: 0.3, // Jitter ratio for exponential backoff
-      },
-    },
-  }}
-  hooks={{
-    onReady: () => console.log("Analytics ready"),
-    onEvent: (payload) => console.log("Event tracked:", payload),
-    onError: (error) => console.error("Analytics error:", error),
-    onFlush: (count) => console.log(`Flushed ${count} events`),
-  }}
->
-  {children}
-</GAProvider>
-```
-
-### Custom Platform Adapter
-
-By default, `GAProvider` uses `createPlatformAdapter()` which automatically detects the environment:
-- **Browser**: Uses `BrowserGtagAdapter` to send events to Google Analytics
-- **Server (SSR)**: Uses `ServerNoopAdapter` which safely does nothing
-
-You can provide a custom platform adapter for advanced use cases:
-
-```tsx
-import { type GAPlatformAdapter } from "@shopana/ga";
-
-class CustomAdapter implements GAPlatformAdapter {
-  async load(config) {
-    // Custom initialization logic
   }
 
-  isReady() {
-    return true;
-  }
-
-  async send(payload) {
-    // Custom event sending logic
-  }
-
-  destroy(config) {
-    // Custom cleanup logic
-  }
-}
-
-<GAProvider
-  config={{ measurementId: "G-XXXXXXXXXX" }}
-  adapterFactory={() => new CustomAdapter()}
->
-  {children}
-</GAProvider>
-```
-
-## 🎣 React Hooks
-
-### `useGATracker()`
-
-Returns the tracker instance for tracking events.
-
-```tsx
-const tracker = useGATracker();
-```
-
-### `useAnalyticsClient()`
-
-Returns the underlying analytics client for advanced usage.
-
-```tsx
-const client = useAnalyticsClient();
-
-// Get current state
-const state = client.getState();
-
-// Manually flush events
-await client.flush({ force: true });
-
-// Update configuration
-await client.updateConfig({
-  disabled: true,
-});
-```
-
-### `useAutoPageView(router?)`
-
-Automatically tracks page views on route changes. Works with Next.js router.
-
-```tsx
-import { useRouter } from "next/router";
-import { useAutoPageView } from "@shopana/ga/react";
-
-function App() {
-  const router = useRouter();
-  useAutoPageView(router);
-  // Page views are now tracked automatically
-}
-```
-
-### `useGADebugStream(limit?)`
-
-Subscribe to analytics debug events for development and debugging. This hook provides real-time visibility into all analytics events, errors, and system state changes happening in your application.
-
-**Use cases:**
-- **Development debugging**: See all tracked events in real-time without checking Google Analytics console
-- **Event validation**: Verify that events are sent with correct parameters and at the right time
-- **Error monitoring**: Catch and display analytics errors immediately during development
-- **Testing**: Ensure analytics integration works correctly before deploying to production
-- **Performance monitoring**: Track when events are flushed and how many are sent at once
-
-```tsx
-import { useGADebugStream } from "@shopana/ga/react";
-
-function DebugPanel() {
-  const events = useGADebugStream(50); // Last 50 events
-
+  // In an application, call this after the order is successfully confirmed.
   return (
-    <div>
-      <h3>Analytics Debug Stream ({events.length} events)</h3>
-      {events.map((event, i) => (
-        <div key={i}>
-          {event.type === 'event' && (
-            <div>📊 Event: {event.payload.name}</div>
-          )}
-          {event.type === 'error' && (
-            <div>❌ Error: {event.error.message}</div>
-          )}
-          {event.type === 'flush' && (
-            <div>✅ Flushed {event.count} events</div>
-          )}
-          {event.type === 'ready' && (
-            <div>🟢 Analytics ready</div>
-          )}
-        </div>
-      ))}
-    </div>
+    <button onClick={() => void trackConfirmedPurchase().catch(console.error)}>
+      Track confirmed purchase
+    </button>
   );
 }
 ```
 
-### Direct Context Access
+`purchase()` suppresses repeated transaction IDs for 24 hours within its registry
+and requests an immediate queue flush. Persistence across reloads is opt-in via
+`transactionStorage`. This is a local duplicate guard, not a delivery guarantee;
+see [purchase semantics](docs/integration.md#purchase-deduplication).
 
-For advanced use cases, you can access the analytics context directly:
+### Custom parameters
 
-```tsx
-import { useContext } from "react";
-import { GAContext } from "@shopana/ga/react";
-
-function CustomComponent() {
-  const context = useContext(GAContext);
-
-  if (!context) {
-    throw new Error("Must be used within GAProvider");
-  }
-
-  const { client, tracker, debugChannel } = context;
-  // Use client, tracker, or debugChannel directly
-}
-```
-
-## 🔧 Standalone Usage (Without React)
-
-The library automatically detects the environment and uses the appropriate adapter. In browser environments, it uses `BrowserGtagAdapter`; in server-side environments (SSR), it automatically uses `ServerNoopAdapter` to prevent errors.
-
-```typescript
-import {
-  AnalyticsClient,
-  createPlatformAdapter,
-  GATracker,
-} from "@shopana/ga";
-
-// Automatically selects the correct adapter based on environment
-const adapter = createPlatformAdapter();
-const client = new AnalyticsClient(adapter, {
-  measurementId: "G-XXXXXXXXXX",
-});
-
-await client.init();
-
-const tracker = new GATracker(client);
-
-// Track events
-await tracker.pageView({
-  page_title: "Home",
-  page_path: "/",
-});
-
-// Cleanup
-client.destroy();
-```
-
-### Manual Adapter Selection
-
-If you need to manually specify an adapter (e.g., for testing or custom implementations):
-
-```typescript
-import {
-  AnalyticsClient,
-  BrowserGtagAdapter,
-  ServerNoopAdapter,
-  GATracker,
-} from "@shopana/ga";
-
-// Use browser adapter explicitly
-const browserAdapter = new BrowserGtagAdapter();
-const client = new AnalyticsClient(browserAdapter, {
-  measurementId: "G-XXXXXXXXXX",
-});
-
-// Or use server adapter for SSR/testing
-const serverAdapter = new ServerNoopAdapter();
-const serverClient = new AnalyticsClient(serverAdapter, {
-  measurementId: "G-XXXXXXXXXX",
-});
-```
-
-## 📖 API Reference
-
-### GATracker Methods
-
-#### Page Tracking
-- `pageView(params)` - Track page views
-
-#### Ecommerce Events
-- `purchase(params)` - Track purchases
-- `addToCart(params)` - Track add to cart
-- `removeFromCart(params)` - Track remove from cart
-- `viewCart(params)` - Track cart views
-- `beginCheckout(params)` - Track checkout start
-- `addPaymentInfo(params)` - Track payment info
-- `addShippingInfo(params)` - Track shipping info
-- `viewItem(params)` - Track product views
-- `viewItemList(params)` - Track product list views
-- `selectItem(params)` - Track item selection
-- `viewPromotion(params)` - Track promotion views
-- `selectPromotion(params)` - Track promotion clicks
-- `addToWishlist(params)` - Track wishlist additions
-- `generateLead(params)` - Track lead generation
-
-#### Content Events
-- `search(params)` - Track searches
-- `share(params)` - Track content sharing
-
-#### Video Events
-- `videoStart(params)` - Track video start
-- `videoProgress(params)` - Track video progress
-- `videoComplete(params)` - Track video completion
-
-#### Error & Timing Events
-- `exception(params)` - Track exceptions/errors
-- `timingComplete(params)` - Track timing events
-
-#### Authentication Events
-- `trackAuth(name, params)` - Track login/sign_up events
-
-#### Engagement Events
-- `engagement(params)` - Track engagement events
-
-#### Custom Events
-- `trackEvent(name, params, options?)` - Track custom events
-
-#### Utility Methods
-- `getAnalyticsClient()` - Get the underlying analytics client instance
-- `destroy()` - Cleanup and destroy tracker resources
-
-### AnalyticsClient Methods
-
-- `init()` - Initialize the analytics client
-- `track(payload, options?)` - Track an event
-- `flush(options?)` - Flush queued events
-- `updateConfig(patch)` - Update configuration
-- `getState()` - Get current client state
-- `getDebugChannel()` - Get debug channel instance
-- `destroy()` - Cleanup and destroy client
-
-## 🎯 TypeScript Support
-
-Full TypeScript support with comprehensive type definitions. All event parameters are typed according to GA4 specifications.
-
-### Event Parameter Types
-
-```typescript
-import type {
-  PurchaseEventParams,
-  PageEventParams,
-  VideoEventParams,
-  CartEventParams,
-  EngagementEventParams,
-  ExceptionEventParams,
-  TimingEventParams,
-  AuthEventParams,
-} from "@shopana/ga";
-
-const purchaseParams: PurchaseEventParams = {
-  transaction_id: "T123",
-  value: 29.99,
-  currency: "USD",
-  // TypeScript will autocomplete and validate all fields
-};
-```
-
-### Configuration Types
-
-```typescript
-import type {
-  GA4Config,
-  GA4Features,
-  AnalyticsClientHooks,
-  EventPayload,
-  TrackOptions,
-} from "@shopana/ga";
-
-const config: GA4Config = {
-  measurementId: "G-XXXXXXXXXX",
-  features: {
-    batching: { enabled: true, size: 10 },
-  },
-};
-```
-
-### Platform Adapter Types
-
-The library provides two built-in adapters that are automatically selected based on the environment:
-
-```typescript
-import type {
-  GAPlatformAdapter,
-  GAPlatformAdapterFactory,
-} from "@shopana/ga";
-import {
-  BrowserGtagAdapter,
-  ServerNoopAdapter,
-  createPlatformAdapter,
-} from "@shopana/ga";
-
-// BrowserGtagAdapter - used automatically in browser environments
-// ServerNoopAdapter - used automatically in SSR/server environments
-// createPlatformAdapter() - automatically selects the correct adapter
-
-class MyAdapter implements GAPlatformAdapter {
-  // Implement adapter interface
-}
-```
-
-## 🛡️ Error Handling
-
-The library includes robust error handling:
-
-- Automatic retry with exponential backoff
-- Validation of event names and parameters
-- Graceful degradation when analytics is disabled
-- Error hooks for custom error handling
+Use `extraParams` with typed event helpers. Use `trackEvent` for a custom event
+whose parameters already use their final GA4 names:
 
 ```tsx
-<GAProvider
-  config={{ measurementId: "G-XXXXXXXXXX" }}
-  hooks={{
-    onError: (error) => {
-      // Handle errors (e.g., send to error tracking service)
-      console.error("Analytics error:", error);
-    },
-  }}
->
-  {children}
-</GAProvider>
-```
+import { useGATracker, useLocationPageView } from '@shopana/ga/react';
 
-## 🚫 Disabling Analytics
-
-You can disable analytics in several ways:
-
-```tsx
-// Via configuration
-<GAProvider
-  config={{
-    measurementId: "G-XXXXXXXXXX",
-    disabled: true, // Disables all tracking
-  }}
->
-  {children}
-</GAProvider>
-
-// Or dynamically
-const client = useAnalyticsClient();
-await client.updateConfig({ disabled: true });
-```
-
-## 🔍 Debugging
-
-The library provides built-in debugging capabilities to help you develop and troubleshoot analytics integration.
-
-### Real-time Event Stream
-
-Use `useGADebugStream` to see all analytics events, errors, and system state changes in real-time. This is especially useful during development when you need to:
-
-- **Verify event tracking**: See exactly what events are being sent and with what parameters
-- **Debug integration issues**: Catch errors immediately without waiting for Google Analytics to process data
-- **Test event flow**: Understand the sequence of events and when they're triggered
-- **Validate configuration**: Ensure your analytics setup is working correctly before production
-
-```tsx
-import { useGADebugStream } from "@shopana/ga/react";
-
-function DebugView() {
-  const events = useGADebugStream(100); // Keep last 100 events
+export function ProductAction() {
+  const tracker = useGATracker();
+  useLocationPageView('/products/sku-123', () => ({
+    path: '/products/sku-123',
+    location: window.location.href,
+    title: 'Product name',
+    extraParams: { page_type: 'product' },
+  }));
 
   return (
-    <div style={{ position: 'fixed', bottom: 0, right: 0, maxWidth: '400px' }}>
-      <h3>Analytics Events ({events.length})</h3>
-      <div style={{ maxHeight: '400px', overflow: 'auto' }}>
-        {events.map((event, i) => (
-          <div key={i} style={{ marginBottom: '8px', padding: '8px', background: '#f5f5f5' }}>
-            {event.type === 'event' && (
-              <>
-                <strong>📊 Event:</strong> {event.payload.name}
-                <pre>{JSON.stringify(event.payload.params, null, 2)}</pre>
-              </>
-            )}
-            {event.type === 'error' && (
-              <>
-                <strong>❌ Error:</strong> {event.error.message}
-                <pre>{event.error.stack}</pre>
-              </>
-            )}
-            {event.type === 'flush' && (
-              <strong>✅ Flushed {event.count} events</strong>
-            )}
-            {event.type === 'ready' && (
-              <strong>🟢 Analytics client ready</strong>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
+    <button
+      onClick={() => {
+        void tracker
+          .trackEvent('size_guide_open', { placement: 'product_page' })
+          .catch(console.error);
+      }}
+    >
+      Open size guide
+    </button>
   );
 }
 ```
 
-### Conditional Debug Panel
+`extraParams` are merged after the event builder's standard fields and can
+override them. Event parameters override `defaultParams` with the same name.
 
-You can conditionally show the debug panel only in development:
+## Configuration
 
-```tsx
-function App() {
-  const isDevelopment = process.env.NODE_ENV === 'development';
+| Option               | Behavior                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `measurementId`      | Required web stream ID, for example `G-XXXXXXXXXX`.                                                                                   |
+| `defaultParams`      | Parameters merged into every library event.                                                                                           |
+| `gtagConfig`         | Parameters passed only to `gtag('config', id, params)`, for example `send_page_view` or `debug_mode`.                                 |
+| `consent`            | Optional initial consent state, queued before the adapter's first config command. No consent default is supplied when omitted.        |
+| `transactionStorage` | Optional `getItem`/`setItem` storage for purchase IDs; memory only when omitted.                                                      |
+| `disabled`           | Defaults to `false`; skips initialization and sending. It does not unload an already initialized Google tag.                          |
+| `dataLayerName`      | Defaults to `dataLayer`. The adapter reuses an existing `window.gtag`/`window.dataLayer`; this is not isolated tracking per provider. |
+| `features.batching`  | `enabled: true`, `size: 10`, `timeoutMs: 1500`.                                                                                       |
+| `features.retries`   | `enabled: true`, `maxAttempts: 3`, `delayMs: 500`, `jitterRatio: 0.2`. `maxAttempts` counts retries after the initial attempt.        |
 
-  return (
-    <GAProvider config={{ measurementId: "G-XXXXXXXXXX" }}>
-      <YourApp />
-      {isDevelopment && <DebugView />}
-    </GAProvider>
-  );
-}
+Batching is a local queue: each event is still passed individually to the adapter.
+Retries apply when the adapter throws or rejects. The browser adapter hands events
+to `gtag`; it does not inspect Google's HTTP response or retry rejected collection
+requests. A resolved tracking promise means the adapter accepted the call, not
+that GA4 has processed it.
+
+## API overview
+
+### React exports: `@shopana/ga/react`
+
+| Export                                | Purpose                                                                                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GAProvider`                          | Owns the client lifecycle and provides context. Supports `config`, `hooks`, and `adapterFactory`.                          |
+| `useGATracker()`                      | Returns the high-level tracker; requires a provider.                                                                       |
+| `useAnalyticsClient()`                | Returns the underlying client; requires a provider.                                                                        |
+| `useLocationPageView(key, getParams)` | Tracks on a new non-null key. Repeated current keys are skipped; `null` pauses tracking.                                   |
+| `useAutoPageView(router)`             | Tracks the initial page and `routeChangeComplete` events when `router.events.on` exists. Without that API it does nothing. |
+| `useGADebugStream(limit = 50)`        | Returns a rolling buffer of local debug events. It does not enable GA4 DebugView.                                          |
+| `GAContext`                           | Direct access to the client, tracker, and debug channel.                                                                   |
+
+### Tracker methods
+
+| Area                 | Methods                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| Pages                | `pageView`                                                                                           |
+| Products and lists   | `viewItem`, `viewItemList`, `selectItem`                                                             |
+| Cart and checkout    | `addToCart`, `removeFromCart`, `viewCart`, `beginCheckout`, `addShippingInfo`, `addPaymentInfo`      |
+| Purchases            | `purchase`                                                                                           |
+| Promotions and leads | `viewPromotion`, `selectPromotion`, `addToWishlist`, `generateLead`                                  |
+| Content              | `search`, `share`                                                                                    |
+| Video                | `videoStart`, `videoProgress`, `videoComplete`                                                       |
+| Other events         | `trackAuth('login' \| 'sign_up', params)`, `engagement`, `exception`, `timingComplete`, `trackEvent` |
+| Identity and consent | `setUserId`, `setUserProperties`, `updateConsent`                                                    |
+| Lifecycle            | `getAnalyticsClient`, `destroy`                                                                      |
+
+Typed inputs and their required fields are defined in
+[`src/types/events.ts`](src/types/events.ts). `trackPurchase` is deprecated; use
+`purchase` instead. `tracker.destroy()` cleans up the purchase registry;
+`client.destroy()` handles the client's queue, retries, and adapter.
+
+### Client methods
+
+`AnalyticsClient` exposes `init()`, `track(payload, options?)`, `flush(options?)`,
+`getConfig()`, `updateConfig(patch)`, `getState()`, `getDebugChannel()`,
+`updateConsent(state)`, `setUserId(id)`, `setUserProperties(properties)`, and
+`destroy()`.
+
+`track` normally queues until initialization and batching allow a send.
+`{ forceFlush: true }` requests a flush after enqueueing. `{ skipQueue: true }`
+requires a ready client and otherwise rejects.
+
+## Validation and sanitization
+
+Events are sanitized before validation. Ecommerce `items` remain an array of flat
+objects, including custom primitive item fields. Sensitive key patterns are
+removed at both event and item level, dates become ISO strings, and unsupported
+objects and non-finite numbers are dropped.
+
+| Value                                    | Library limit              |
+| ---------------------------------------- | -------------------------- |
+| Event name                               | 40 characters              |
+| Event parameter name                     | 40 characters              |
+| Ordinary string parameter or item string | 100 characters             |
+| `page_title`                             | 300 characters             |
+| `page_referrer`                          | 420 characters             |
+| `page_location`                          | 1,000 characters           |
+| `items`                                  | 200 flat objects per event |
+
+Overlong strings are rejected, not truncated. The validator is not a complete
+implementation of every GA4 rule. Sensitive-key filtering is not general PII
+redaction and does not apply to `gtagConfig`, consent, or identity commands.
+Only send parameters intended for analytics. See
+[Google's collection limits](https://support.google.com/analytics/answer/9267744).
+
+## Development
+
+From a standalone checkout of this repository:
+
+```sh
+npm ci
+npm run build
+npm run type-check
+npm run lint
+npm run format:check
+npm test
 ```
 
-## 📦 Bundle Size
+`format:check` covers `src/**/*.{ts,tsx,json,md}`. Check repository documentation
+separately after editing it:
 
-The library is optimized for minimal bundle size:
-- Tree-shakeable exports
-- No unnecessary dependencies
-- ES modules support
+```sh
+./node_modules/.bin/prettier --check --ignore-path /dev/null README.md CHANGELOG.md 'docs/**/*.md'
+```
 
-## 🤝 Contributing
+`npm run test:coverage` generates the coverage report. CI checks lint, formatting,
+types, tests on Node.js 18 and 20, build output, and coverage. See
+[the CI workflow](.github/workflows/ci.yml).
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+When working in Shopana storefront's `vendor/ga` checkout, install dependencies
+from the storefront root and use its `yarn build:ga` script. That script compiles
+the library and fixes emitted ESM import paths for the storefront runtime.
 
-## 📄 License
+## License and project links
 
-Licensed under the Apache License 2.0. See [LICENSE](LICENSE) for more information.
-
-## 🔗 Links
-
-- [GitHub Repository](https://github.com/shopanaio/ga)
-- [Issue Tracker](https://github.com/shopanaio/ga/issues)
-- [npm Package](https://www.npmjs.com/package/@shopana/ga)
-
-## 🙏 Acknowledgments
-
-Built with ❤️ by the Shopana team.
+[Apache-2.0](LICENSE) · [Changelog](CHANGELOG.md) ·
+[Repository](https://github.com/zaytra-labs/ga) ·
+[Issues](https://github.com/zaytra-labs/ga/issues)

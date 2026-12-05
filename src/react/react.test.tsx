@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
-import React, { ReactNode } from 'react';
+import React, { ReactNode, StrictMode } from 'react';
 import { GAProvider } from './GAProvider';
 import { useAnalyticsClient, useGATracker } from './hooks/useAnalyticsClient';
 import { useAutoPageView } from './hooks/useAutoPageView';
@@ -92,8 +92,28 @@ describe('React integration', () => {
 
       unmount();
 
-      // Adapter should be destroyed
-      expect(adapter.isReady()).toBe(false);
+      // Adapter is destroyed on the next task, after a StrictMode remount could take it back
+      await waitFor(() => {
+        expect(adapter.isReady()).toBe(false);
+      });
+    });
+
+    it('keeps the client through a StrictMode remount', async () => {
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <StrictMode>
+          <GAProvider config={config} adapterFactory={() => adapter}>
+            {children}
+          </GAProvider>
+        </StrictMode>
+      );
+
+      const { result } = renderHook(() => useAnalyticsClient(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.getState().status).toBe('ready');
+      });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(result.current.getState().status).toBe('ready');
     });
 
     it('recreates client when config changes', async () => {

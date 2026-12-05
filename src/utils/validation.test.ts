@@ -143,6 +143,51 @@ describe('validation', () => {
     });
   });
 
+  describe('validateParameters page limits', () => {
+    it('accepts a page_location up to 1000 characters', () => {
+      expect(() =>
+        validateParameters({ page_location: 'x'.repeat(1000) })
+      ).not.toThrow();
+    });
+
+    it('rejects a page_location over 1000 characters', () => {
+      expect(() =>
+        validateParameters({ page_location: 'x'.repeat(1001) })
+      ).toThrow('maximum length of 1000');
+    });
+
+    it('keeps the 100 character limit for other parameters', () => {
+      expect(() => validateParameters({ label: 'x'.repeat(101) })).toThrow(
+        'maximum length of 100'
+      );
+    });
+  });
+
+  describe('validateParameters items', () => {
+    it('accepts an array of flat item objects', () => {
+      expect(() =>
+        validateParameters({
+          items: [{ item_id: 'a', price: 1, quantity: 1 }],
+        })
+      ).not.toThrow();
+    });
+
+    it('rejects nested values inside an item', () => {
+      expect(() =>
+        validateParameters({ items: [{ item_id: 'a', extra: { x: 1 } }] })
+      ).toThrow('Item parameter values must be primitives');
+    });
+
+    it('rejects more than 200 items', () => {
+      const items = Array.from({ length: 201 }, (_, i) => ({
+        item_id: String(i),
+      }));
+      expect(() => validateParameters({ items })).toThrow(
+        'items exceeds maximum of 200'
+      );
+    });
+  });
+
   describe('validateEventPayload', () => {
     it('validates complete payload', () => {
       expect(() =>

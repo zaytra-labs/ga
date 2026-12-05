@@ -67,6 +67,7 @@ export const GAProvider = ({
   const configRef = useRef<GA4Config>(config);
   const hooksRef = useRef<AnalyticsClientHooks | undefined>(hooks);
   const adapterRef = useRef<GAPlatformAdapter>(adapter);
+  const mountedClientRef = useRef<AnalyticsClient | null>(null);
 
   const client = useMemo(() => {
     // Helper function to safely compare features objects
@@ -148,8 +149,20 @@ export const GAProvider = ({
   }, [adapter, config, hooks, debugChannel]);
 
   useEffect(() => {
-    void client.init();
-    return () => client.destroy();
+    mountedClientRef.current = client;
+    void client.init().catch(() => {
+      // Errors reach the client's onError hook and debug channel.
+    });
+    return () => {
+      mountedClientRef.current = null;
+      // StrictMode unmounts and remounts at once with the same client: destroy it
+      // only when no effect took it back before the next task.
+      setTimeout(() => {
+        if (mountedClientRef.current !== client) {
+          client.destroy();
+        }
+      }, 0);
+    };
   }, [client]);
 
   const tracker = useMemo(() => new GATracker(client), [client]);
