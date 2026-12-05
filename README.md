@@ -426,6 +426,29 @@ class CustomAdapter implements GAPlatformAdapter {
 </GAProvider>
 ```
 
+### Consent Mode, User ID and gtag config
+
+```tsx
+<GAProvider
+  config={{
+    measurementId: "G-XXXXXXXXXX",
+    // Parameters of gtag('config'); not added to events
+    gtagConfig: { send_page_view: false },
+    // Consent Mode v2 default, sent before gtag('config')
+    consent: { analytics_storage: "denied", ad_storage: "denied" },
+  }}
+>
+  {children}
+</GAProvider>;
+
+const tracker = useGATracker();
+tracker.updateConsent({ analytics_storage: "granted" });
+tracker.setUserId("8f0c…"); // null clears it
+tracker.setUserProperties({ logged_in: true });
+```
+
+`defaultParams` are merged into every event; `gtagConfig` goes only to `gtag('config')`.
+
 ## 🎣 React Hooks
 
 ### `useGATracker()`

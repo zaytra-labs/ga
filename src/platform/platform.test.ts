@@ -96,6 +96,17 @@ describe('platform adapters', () => {
       expect(Object.prototype.toString.call(entry)).toBe('[object Arguments]');
     });
 
+    it('queues set commands before the script loads', () => {
+      const adapter = new BrowserGtagAdapter();
+
+      adapter.command({ measurementId: 'G-TEST456' }, 'set', {
+        user_id: 'u1',
+      });
+
+      const entry = (window.dataLayer ?? []).at(-1) as ArrayLike<unknown>;
+      expect(Array.from(entry)).toEqual(['set', { user_id: 'u1' }]);
+    });
+
     it('send throws if not ready', async () => {
       const adapter = new BrowserGtagAdapter();
 

@@ -1,4 +1,8 @@
-import { type EventPayload, type GA4Config } from './common';
+import {
+  type EventPayload,
+  type GA4Config,
+  type GtagCommand,
+} from './common';
 
 /**
  * Platform adapter interface for Google Analytics.
@@ -36,6 +40,15 @@ export interface GAPlatformAdapter {
    * @param config - GA4 configuration.
    */
   destroy(config: GA4Config): void;
+  /**
+   * Sends a gtag command other than an event (`consent`, `set`). It may run before
+   * `load` completes: the command is queued until the script processes it.
+   *
+   * @param config - GA4 configuration.
+   * @param command - gtag command.
+   * @param args - Command arguments.
+   */
+  command?(config: GA4Config, command: GtagCommand, ...args: unknown[]): void;
 }
 
 /**

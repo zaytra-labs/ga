@@ -1,4 +1,8 @@
-import { type GA4Config, type EventPayload } from '../types/common';
+import {
+  type GA4Config,
+  type EventPayload,
+  type GtagCommand,
+} from '../types/common';
 import { AdapterError } from './errors';
 import { type GAPlatformAdapter } from '../types/platform';
 import { validateMeasurementId } from '../utils/validation';
@@ -6,6 +10,8 @@ import { validateMeasurementId } from '../utils/validation';
 const GTAG_BASE_URL = 'https://www.googletagmanager.com/gtag/js?id=';
 const scriptRegistry = new Map<string, Promise<void>>();
 const nodeRegistry = new Map<string, HTMLScriptElement>();
+/** Consent Mode default is set once per page, before the first `config`. */
+let consentDefaultSent = false;
 
 /**
  * Browser platform adapter for Google Analytics using gtag.js.
@@ -111,6 +117,22 @@ export class BrowserGtagAdapter implements GAPlatformAdapter {
   }
 
   /**
+   * Sends a gtag command other than an event, queued in the dataLayer until
+   * gtag.js processes it.
+   *
+   * @param config - GA4 configuration.
+   * @param command - gtag command (`consent`, `set`).
+   * @param args - Command arguments.
+   */
+  command(config: GA4Config, command: GtagCommand, ...args: unknown[]): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    this.bootstrapDataLayer(config);
+    window.gtag?.(command, ...args);
+  }
+
+  /**
    * Destroys the adapter and removes the script tag.
    *
    * @param config - GA4 configuration.
@@ -171,6 +193,11 @@ export class BrowserGtagAdapter implements GAPlatformAdapter {
         dataLayer.push(arguments);
       } as NonNullable<Window['gtag']>;
     }
+
+    if (config.consent && !consentDefaultSent) {
+      consentDefaultSent = true;
+      window.gtag?.('consent', 'default', config.consent);
+    }
   }
 
   private bootstrapGtag(config: GA4Config) {
@@ -179,7 +206,7 @@ export class BrowserGtagAdapter implements GAPlatformAdapter {
     }
 
     window.gtag('js', new Date());
-    window.gtag('config', config.measurementId, config.defaultParams ?? {});
+    window.gtag('config', config.measurementId, config.gtagConfig ?? {});
   }
 
   private assertDomAvailable(config: GA4Config) {

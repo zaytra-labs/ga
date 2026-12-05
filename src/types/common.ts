@@ -57,6 +57,30 @@ export interface GA4Features {
 }
 
 /**
+ * Consent Mode v2 state, as passed to `gtag('consent', 'default' | 'update', state)`.
+ * @public
+ */
+export interface ConsentState {
+  ad_storage?: 'granted' | 'denied';
+  ad_user_data?: 'granted' | 'denied';
+  ad_personalization?: 'granted' | 'denied';
+  analytics_storage?: 'granted' | 'denied';
+  functionality_storage?: 'granted' | 'denied';
+  personalization_storage?: 'granted' | 'denied';
+  security_storage?: 'granted' | 'denied';
+  /**
+   * Milliseconds gtag waits for a consent update before sending (default state only).
+   */
+  wait_for_update?: number;
+}
+
+/**
+ * gtag commands the client sends besides events.
+ * @public
+ */
+export type GtagCommand = 'consent' | 'set';
+
+/**
  * Configuration for Google Analytics 4 client.
  * @public
  */
@@ -73,6 +97,16 @@ export interface GA4Config {
    * Default parameters to include with all events.
    */
   defaultParams?: Record<string, unknown>;
+  /**
+   * Parameters of `gtag('config', measurementId, ...)`, e.g. `send_page_view: false`.
+   * They are not added to events.
+   */
+  gtagConfig?: Record<string, unknown>;
+  /**
+   * Consent Mode v2 default state, sent before `config`. Without it gtag applies
+   * no consent default.
+   */
+  consent?: ConsentState;
   /**
    * Disable analytics tracking.
    * @defaultValue false

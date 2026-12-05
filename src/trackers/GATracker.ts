@@ -25,7 +25,7 @@ import {
   type TimingEventParams,
   type CommerceItemInput,
 } from '../types/events';
-import { type TrackOptions } from '../types/common';
+import { type ConsentState, type TrackOptions } from '../types/common';
 import { CommerceTracker } from './CommerceTracker';
 import { PageTracker } from './PageTracker';
 import { ContentTracker } from './ContentTracker';
@@ -170,6 +170,29 @@ export class GATracker {
     const fullParams: AuthEventParams = { ...params, measurementId };
     const builder = name === 'login' ? buildLoginEvent : buildSignUpEvent;
     return this.client.track(builder(fullParams));
+  }
+
+  /**
+   * Sets the GA4 user ID for subsequent events; `null` clears it.
+   */
+  setUserId(userId: string | null) {
+    this.client.setUserId(userId);
+  }
+
+  /**
+   * Sets GA4 user properties for subsequent events.
+   */
+  setUserProperties(
+    properties: Record<string, string | number | boolean | null>
+  ) {
+    this.client.setUserProperties(properties);
+  }
+
+  /**
+   * Updates Consent Mode state.
+   */
+  updateConsent(state: ConsentState) {
+    this.client.updateConsent(state);
   }
 
   trackEvent(
