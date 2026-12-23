@@ -1,4 +1,4 @@
-# @shopana/ga
+# @zaytra/ga
 
 A TypeScript library for sending Google Analytics 4 events from React applications.
 It provides a browser `gtag.js` adapter, an SSR no-op adapter, typed event builders,
@@ -10,15 +10,14 @@ React hooks, an event queue, and retries for adapter errors.
 ## Installation
 
 ```sh
-npm install @shopana/ga
+npm install @zaytra/ga
 # or
-yarn add @shopana/ga
+yarn add @zaytra/ga
 ```
 
-React is a peer dependency. The package declares React `>=16.8.0` and Node.js
-`>=18.0.0`; its development dependencies currently use React 19.2.0. The package
-version remains `0.0.1-alpha`. Changes on `shopana-internal` are described under
-[Unreleased](CHANGELOG.md#unreleased); the branch is not a new npm release.
+React is a peer dependency. The package requires React `>=16.8.0` and Node.js
+`>=18.0.0`. Both `@zaytra/ga` and `@zaytra/ga/react` support ES modules and
+CommonJS. See the [changelog](CHANGELOG.md) for release notes.
 
 ## Quick start
 
@@ -27,8 +26,8 @@ page views explicitly, using route values supplied by the application:
 
 ```tsx
 import type { ReactNode } from 'react';
-import type { GA4Config } from '@shopana/ga';
-import { GAProvider, useLocationPageView } from '@shopana/ga/react';
+import type { GA4Config } from '@zaytra/ga';
+import { GAProvider, useLocationPageView } from '@zaytra/ga/react';
 
 const config: GA4Config = {
   measurementId: 'G-XXXXXXXXXX',
@@ -73,7 +72,7 @@ only disables the page view sent by `gtag('config')`; it does not disable histor
 tracking. Use one page-view mechanism per application. See
 [Google's page-view guidance](https://developers.google.com/analytics/devguides/collection/ga4/views).
 
-See the [integration guide](docs/integration.md) for Next.js, consent updates,
+See the [integration guide](https://github.com/zaytra-labs/ga/blob/main/docs/integration.md) for Next.js, consent updates,
 purchase persistence, custom adapters, and troubleshooting.
 
 ## Track events
@@ -85,7 +84,7 @@ It maps them to GA4 wire parameters such as `page_title` and `transaction_id`.
 Do not pass those wire names in place of the typed input fields.
 
 ```tsx
-import { useGATracker } from '@shopana/ga/react';
+import { useGATracker } from '@zaytra/ga/react';
 
 export function PurchaseButton() {
   const tracker = useGATracker();
@@ -120,7 +119,7 @@ with the same transaction ID share the result. A successful handoff to the adapt
 suppresses repeats for 24 hours. You can retry failed attempts.
 Persistence across reloads is opt-in via
 `transactionStorage`. This is a local duplicate guard, not a delivery guarantee;
-see [purchase semantics](docs/integration.md#purchase-deduplication).
+see [purchase semantics](https://github.com/zaytra-labs/ga/blob/main/docs/integration.md#purchase-deduplication).
 
 ### Custom parameters
 
@@ -128,7 +127,7 @@ Use `extraParams` with typed event helpers. Use `trackEvent` for a custom event
 whose parameters already use their final GA4 names:
 
 ```tsx
-import { useGATracker, useLocationPageView } from '@shopana/ga/react';
+import { useGATracker, useLocationPageView } from '@zaytra/ga/react';
 
 export function ProductAction() {
   const tracker = useGATracker();
@@ -178,7 +177,7 @@ that GA4 has processed it.
 
 ## API overview
 
-### React exports: `@shopana/ga/react`
+### React exports: `@zaytra/ga/react`
 
 | Export                                | Purpose                                                                                                                    |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -206,7 +205,7 @@ that GA4 has processed it.
 | Lifecycle            | `getAnalyticsClient`, `destroy`                                                                      |
 
 Typed inputs and their required fields are defined in
-[`src/types/events.ts`](src/types/events.ts). `trackPurchase` is deprecated; use
+[`src/types/events.ts`](https://github.com/zaytra-labs/ga/blob/main/src/types/events.ts). `trackPurchase` is deprecated; use
 `purchase` instead. `tracker.destroy()` cleans up the purchase registry;
 `client.destroy()` handles the client's queue, retries, and adapter.
 
@@ -247,31 +246,17 @@ Only send parameters intended for analytics. See
 
 ## Development
 
-From a standalone checkout of this repository:
+Use Node.js 24 and npm in a standalone checkout.
 
 ```sh
 npm ci
-npm run build
-npm run type-check
-npm run lint
-npm run format:check
-npm test
+npm run check
+npm run changeset:check -- --base origin/main
 ```
 
-`format:check` covers `src/**/*.{ts,tsx,json,md}`. Check repository documentation
-separately after editing it:
-
-```sh
-./node_modules/.bin/prettier --check --ignore-path /dev/null README.md CHANGELOG.md 'docs/**/*.md'
-```
-
-`npm run test:coverage` generates the coverage report. CI checks lint, formatting,
-types, tests on Node.js 18 and 20, build output, and coverage. See
-[the CI workflow](.github/workflows/ci.yml).
-
-When working in Shopana storefront's `vendor/ga` checkout, install dependencies
-from the storefront root and use its `yarn build:ga` script. That script compiles
-the library and fixes emitted ESM import paths for the storefront runtime.
+See [CONTRIBUTING.md](https://github.com/zaytra-labs/ga/blob/main/CONTRIBUTING.md)
+for language checks, Changesets and release instructions. Run
+`npm run test:coverage` for the coverage report.
 
 ## License and project links
 

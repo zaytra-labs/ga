@@ -22,7 +22,7 @@ by that builder.
 Router, or any component that receives an updated route value:
 
 ```tsx
-import { useLocationPageView } from '@shopana/ga/react';
+import { useLocationPageView } from '@zaytra/ga/react';
 
 export function RouteAnalytics({
   pathname,
@@ -58,7 +58,7 @@ component. Wait for `router.isReady` before reading the initial route:
 
 ```tsx
 import { useRouter } from 'next/router';
-import { useLocationPageView } from '@shopana/ga/react';
+import { useLocationPageView } from '@zaytra/ga/react';
 
 export function PageViews() {
   const router = useRouter();
@@ -91,7 +91,7 @@ component beneath it, inside a React `Suspense` boundary because it uses
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useLocationPageView } from '@shopana/ga/react';
+import { useLocationPageView } from '@zaytra/ga/react';
 
 export function PageViews() {
   const pathname = usePathname();
@@ -119,8 +119,8 @@ Configure the initial consent state on the provider before initialization:
 
 ```tsx
 import type { ReactNode } from 'react';
-import type { GA4Config } from '@shopana/ga';
-import { GAProvider } from '@shopana/ga/react';
+import type { GA4Config } from '@zaytra/ga';
+import { GAProvider } from '@zaytra/ga/react';
 
 const config: GA4Config = {
   measurementId: 'G-XXXXXXXXXX',
@@ -145,7 +145,7 @@ no default command. A provider rerender does not establish a new consent default
 apply later choices with `updateConsent`:
 
 ```tsx
-import { useGATracker } from '@shopana/ga/react';
+import { useGATracker } from '@zaytra/ga/react';
 
 export function ConsentAction() {
   const tracker = useGATracker();
@@ -176,7 +176,7 @@ identifier and avoid including credentials or personal data in command values.
 The library does not persist consent choices or implement a consent banner.
 
 `defaultParams` are merged into library events only. Move Google tag configuration
-such as `send_page_view` or `debug_mode` to `gtagConfig` when adopting this branch.
+such as `send_page_view` or `debug_mode` to `gtagConfig` when upgrading from the alpha release.
 `updateConfig()` changes the client's configuration; it does not reissue
 `gtag('config')` on an already loaded adapter. Set initial tag configuration before
 initialization and use the explicit consent/identity methods for later updates.
@@ -195,8 +195,8 @@ For deduplication across reloads, provide browser storage explicitly:
 
 ```tsx
 import { useMemo, type ReactNode } from 'react';
-import type { GA4Config } from '@shopana/ga';
-import { GAProvider } from '@shopana/ga/react';
+import type { GA4Config } from '@zaytra/ga';
+import { GAProvider } from '@zaytra/ga/react';
 
 export function PersistentAnalytics({ children }: { children: ReactNode }) {
   const config = useMemo<GA4Config>(() => {
@@ -239,7 +239,7 @@ For code without a React provider, initialize the client explicitly and destroy
 both the tracker and client when finished:
 
 ```typescript
-import { AnalyticsClient, createPlatformAdapter, GATracker } from '@shopana/ga';
+import { AnalyticsClient, createPlatformAdapter, GATracker } from '@zaytra/ga';
 
 export async function trackStandalonePage() {
   const client = new AnalyticsClient(createPlatformAdapter(), {
