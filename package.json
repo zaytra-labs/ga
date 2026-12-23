@@ -1,20 +1,20 @@
 {
-  "name": "@shopana/ga",
+  "name": "@zaytra/ga",
   "version": "0.0.1-alpha",
   "description": "Type-safe Google Analytics 4 (GA4) tracking library for React and Next.js with ecommerce support, event batching, and SSR compatibility",
   "main": "./dist/index.js",
-  "module": "./dist/index.js",
+  "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
+      "import": "./dist/index.mjs",
       "require": "./dist/index.js",
       "default": "./dist/index.js"
     },
     "./react": {
       "types": "./dist/react/index.d.ts",
-      "import": "./dist/react/index.js",
+      "import": "./dist/react/index.mjs",
       "require": "./dist/react/index.js",
       "default": "./dist/react/index.js"
     },
@@ -23,20 +23,28 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "vite build && tsc --emitDeclarationOnly --declarationMap false",
     "type-check": "tsc --noEmit",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
-    "format": "prettier --write \"src/**/*.{ts,tsx,json,md}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,json,md}\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx,json,md}\" \"scripts/*.mjs\" vite.config.mjs vitest.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,json,md}\" \"scripts/*.mjs\" vite.config.mjs vitest.config.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "prepublishOnly": "npm run build && npm run type-check && npm run lint && npm run format:check && npm run test",
-    "prepare": "npm run build"
+    "prepublishOnly": "npm run check",
+    "lint:language": "node scripts/check-language.mjs",
+    "changeset": "changeset",
+    "changeset:check": "node scripts/check-changesets.mjs",
+    "version:packages": "changeset version && npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+    "release:publish": "changeset publish",
+    "test:package": "npm run build && node scripts/test-package.mjs",
+    "check": "npm run lint:language && npm run changeset:check && npm run lint && npm run format:check && npm run type-check && npm test && npm run test:package",
+    "prepack": "npm run build"
   },
   "peerDependencies": {
     "react": ">=16.8.0"
@@ -47,6 +55,8 @@
     }
   },
   "devDependencies": {
+    "@changesets/cli": "2.31.1",
+    "@changesets/read": "0.6.7",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/react": "^16.1.0",
     "@types/node": "^24.3.0",
@@ -54,20 +64,20 @@
     "@types/react-dom": "^19.0.2",
     "@typescript-eslint/eslint-plugin": "5",
     "@typescript-eslint/parser": "5",
-    "@vitejs/plugin-react": "^4.3.4",
-    "@vitest/coverage-v8": "^2.1.8",
+    "@vitejs/plugin-react": "^5.2.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "8",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-react": "7",
     "eslint-plugin-react-hooks": "4",
+    "jsdom": "^28.1.0",
     "prettier": "^3.2.5",
-    "jsdom": "^25.0.1",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "tslib": "^2.8.1",
     "typescript": "^5.7.3",
-    "vite": "^6.0.7",
-    "vitest": "^2.1.8"
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
   },
   "keywords": [
     "analytics",
@@ -92,19 +102,18 @@
     "web-vitals"
   ],
   "author": {
-    "name": "Shopana",
-    "url": "https://github.com/shopanaio"
+    "name": "Zaytra",
+    "url": "https://github.com/zaytra-labs"
   },
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shopanaio/ga.git",
-    "directory": "."
+    "url": "git+https://github.com/zaytra-labs/ga.git"
   },
   "bugs": {
-    "url": "https://github.com/shopanaio/ga/issues"
+    "url": "https://github.com/zaytra-labs/ga/issues"
   },
-  "homepage": "https://github.com/shopanaio/ga#readme",
+  "homepage": "https://github.com/zaytra-labs/ga#readme",
   "engines": {
     "node": ">=18.0.0",
     "npm": ">=9.0.0"

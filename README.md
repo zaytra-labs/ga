@@ -1,10 +1,10 @@
-# @shopana/ga
+# @zaytra/ga
 
 > 🚀 A modern, type-safe, and performance-optimized Google Analytics 4 (GA4) tracking library for React and Next.js applications.
 
-[![npm version](https://img.shields.io/npm/v/@shopana/ga.svg)](https://www.npmjs.com/package/@shopana/ga)
-[![License](https://img.shields.io/npm/l/@shopana/ga.svg)](https://github.com/shopanaio/ga/blob/main/LICENSE)
-[![CI](https://github.com/shopanaio/ga/actions/workflows/ci.yml/badge.svg)](https://github.com/shopanaio/ga/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@zaytra/ga.svg)](https://www.npmjs.com/package/@zaytra/ga)
+[![License](https://img.shields.io/npm/l/@zaytra/ga.svg)](https://github.com/zaytra-labs/ga/blob/main/LICENSE)
+[![CI](https://github.com/zaytra-labs/ga/actions/workflows/ci.yml/badge.svg)](https://github.com/zaytra-labs/ga/actions/workflows/ci.yml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg)](https://www.typescriptlang.org/)
 
 ## ✨ Features
@@ -23,11 +23,11 @@
 ## 📦 Installation
 
 ```bash
-npm install @shopana/ga
+npm install @zaytra/ga
 # or
-yarn add @shopana/ga
+yarn add @zaytra/ga
 # or
-pnpm add @shopana/ga
+pnpm add @zaytra/ga
 ```
 
 ## 🚀 Quick Start
@@ -37,7 +37,7 @@ pnpm add @shopana/ga
 Wrap your application with `GAProvider`:
 
 ```tsx
-import { GAProvider } from "@shopana/ga/react";
+import { GAProvider } from "@zaytra/ga/react";
 import { App } from "./App";
 
 function Root() {
@@ -56,7 +56,7 @@ function Root() {
 ### Track Page Views
 
 ```tsx
-import { useGATracker } from "@shopana/ga/react";
+import { useGATracker } from "@zaytra/ga/react";
 
 function ProductPage() {
   const tracker = useGATracker();
@@ -76,7 +76,7 @@ function ProductPage() {
 ### Automatic Page View Tracking (Next.js)
 
 ```tsx
-import { useAutoPageView } from "@shopana/ga/react";
+import { useAutoPageView } from "@zaytra/ga/react";
 import { useRouter } from "next/router";
 
 function MyApp({ Component, pageProps }) {
@@ -106,9 +106,9 @@ This means you can use the same code in both environments without any additional
 
 ```tsx
 // pages/_app.tsx
-import { GAProvider } from "@shopana/ga/react";
+import { GAProvider } from "@zaytra/ga/react";
 import { useRouter } from "next/router";
-import { useAutoPageView } from "@shopana/ga/react";
+import { useAutoPageView } from "@zaytra/ga/react";
 
 function MyApp({ Component, pageProps }) {
   const router = useRouter();
@@ -134,10 +134,10 @@ export default MyApp;
 // app/layout.tsx
 "use client";
 
-import { GAProvider } from "@shopana/ga/react";
+import { GAProvider } from "@zaytra/ga/react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { useGATracker } from "@shopana/ga/react";
+import { useGATracker } from "@zaytra/ga/react";
 
 function PageViewTracker() {
   const pathname = usePathname();
@@ -187,7 +187,7 @@ The library is safe to use in SSR environments:
 If you need to manually control the adapter (e.g., for testing), you can provide a custom adapter factory:
 
 ```tsx
-import { ServerNoopAdapter } from "@shopana/ga";
+import { ServerNoopAdapter } from "@zaytra/ga";
 
 <GAProvider
   config={{ measurementId: "G-XXXXXXXXXX" }}
@@ -202,7 +202,7 @@ import { ServerNoopAdapter } from "@shopana/ga";
 ### Ecommerce Tracking
 
 ```tsx
-import { useGATracker } from "@shopana/ga/react";
+import { useGATracker } from "@zaytra/ga/react";
 
 function CheckoutButton() {
   const tracker = useGATracker();
@@ -398,7 +398,7 @@ By default, `GAProvider` uses `createPlatformAdapter()` which automatically dete
 You can provide a custom platform adapter for advanced use cases:
 
 ```tsx
-import { type GAPlatformAdapter } from "@shopana/ga";
+import { type GAPlatformAdapter } from "@zaytra/ga";
 
 class CustomAdapter implements GAPlatformAdapter {
   async load(config) {
@@ -461,7 +461,7 @@ Automatically tracks page views on route changes. Works with Next.js router.
 
 ```tsx
 import { useRouter } from "next/router";
-import { useAutoPageView } from "@shopana/ga/react";
+import { useAutoPageView } from "@zaytra/ga/react";
 
 function App() {
   const router = useRouter();
@@ -482,7 +482,7 @@ Subscribe to analytics debug events for development and debugging. This hook pro
 - **Performance monitoring**: Track when events are flushed and how many are sent at once
 
 ```tsx
-import { useGADebugStream } from "@shopana/ga/react";
+import { useGADebugStream } from "@zaytra/ga/react";
 
 function DebugPanel() {
   const events = useGADebugStream(50); // Last 50 events
@@ -517,7 +517,7 @@ For advanced use cases, you can access the analytics context directly:
 
 ```tsx
 import { useContext } from "react";
-import { GAContext } from "@shopana/ga/react";
+import { GAContext } from "@zaytra/ga/react";
 
 function CustomComponent() {
   const context = useContext(GAContext);
@@ -540,7 +540,7 @@ import {
   AnalyticsClient,
   createPlatformAdapter,
   GATracker,
-} from "@shopana/ga";
+} from "@zaytra/ga";
 
 // Automatically selects the correct adapter based on environment
 const adapter = createPlatformAdapter();
@@ -572,7 +572,7 @@ import {
   BrowserGtagAdapter,
   ServerNoopAdapter,
   GATracker,
-} from "@shopana/ga";
+} from "@zaytra/ga";
 
 // Use browser adapter explicitly
 const browserAdapter = new BrowserGtagAdapter();
@@ -662,7 +662,7 @@ import type {
   ExceptionEventParams,
   TimingEventParams,
   AuthEventParams,
-} from "@shopana/ga";
+} from "@zaytra/ga";
 
 const purchaseParams: PurchaseEventParams = {
   transaction_id: "T123",
@@ -681,7 +681,7 @@ import type {
   AnalyticsClientHooks,
   EventPayload,
   TrackOptions,
-} from "@shopana/ga";
+} from "@zaytra/ga";
 
 const config: GA4Config = {
   measurementId: "G-XXXXXXXXXX",
@@ -699,12 +699,12 @@ The library provides two built-in adapters that are automatically selected based
 import type {
   GAPlatformAdapter,
   GAPlatformAdapterFactory,
-} from "@shopana/ga";
+} from "@zaytra/ga";
 import {
   BrowserGtagAdapter,
   ServerNoopAdapter,
   createPlatformAdapter,
-} from "@shopana/ga";
+} from "@zaytra/ga";
 
 // BrowserGtagAdapter - used automatically in browser environments
 // ServerNoopAdapter - used automatically in SSR/server environments
@@ -772,7 +772,7 @@ Use `useGADebugStream` to see all analytics events, errors, and system state cha
 - **Validate configuration**: Ensure your analytics setup is working correctly before production
 
 ```tsx
-import { useGADebugStream } from "@shopana/ga/react";
+import { useGADebugStream } from "@zaytra/ga/react";
 
 function DebugView() {
   const events = useGADebugStream(100); // Keep last 100 events
@@ -835,7 +835,7 @@ The library is optimized for minimal bundle size:
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+See [CONTRIBUTING.md](https://github.com/zaytra-labs/ga/blob/main/CONTRIBUTING.md) for local checks and release notes.
 
 ## 📄 License
 
@@ -843,10 +843,10 @@ Licensed under the Apache License 2.0. See [LICENSE](LICENSE) for more informati
 
 ## 🔗 Links
 
-- [GitHub Repository](https://github.com/shopanaio/ga)
-- [Issue Tracker](https://github.com/shopanaio/ga/issues)
-- [npm Package](https://www.npmjs.com/package/@shopana/ga)
+- [GitHub Repository](https://github.com/zaytra-labs/ga)
+- [Issue Tracker](https://github.com/zaytra-labs/ga/issues)
+- [npm Package](https://www.npmjs.com/package/@zaytra/ga)
 
 ## 🙏 Acknowledgments
 
-Built with ❤️ by the Shopana team.
+Originally built by the Shopana team. Maintained by Zaytra.
