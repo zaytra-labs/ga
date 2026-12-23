@@ -35,10 +35,10 @@ published as part of this branch.
 
 - `defaultParams` now apply to events only. Move tag-level options such as
   `send_page_view` and `debug_mode` to `gtagConfig` before adopting this branch.
-- `CommerceTracker.purchase()` now suppresses duplicate transaction IDs for the
-  default 24-hour TTL instead of only warning, and requests an immediate queue
-  flush. Claims happen before event validation and are retained on failure;
-  suppression does not guarantee delivery or atomicity across tabs.
+- `CommerceTracker.purchase()` shares pending attempts by transaction ID and
+  suppresses repeats for 24 hours after the adapter accepts a purchase. Failed
+  attempts can be retried. The guard works locally within a tracker and can
+  persist completed IDs across reloads.
 - README examples now use the actual `title`/`path`/`location` page inputs and
   `transactionId` purchase input, mount hooks beneath the provider, and explain
   how to avoid duplicate automatic page views.
@@ -53,8 +53,13 @@ published as part of this branch.
   limit for ordinary string parameters.
 - Queue `gtag` shim calls as `Arguments` objects instead of arrays so the Google
   tag can process them.
-- Keep the mounted analytics client alive during StrictMode effect replay and
-  handle provider initialization rejections through the existing error channel.
+- Wait for initialization before flushing and discard queued events on disable.
+- Order identity commands between events on the same client while applying
+  consent updates immediately.
+- Keep the client alive during StrictMode effect replay and release shared
+  scripts only when the last adapter disconnects.
+- Handle rejected page views and allow corrected parameters for the same route.
+- Merge stored transactions before writes and remove background cleanup timers.
 
 ## [0.0.1-alpha] - 2025-11-19
 

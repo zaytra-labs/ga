@@ -45,6 +45,7 @@ import { getMeasurementId } from './utils';
  */
 export class CommerceTracker {
   private readonly transactionRegistry: TransactionRegistry;
+  private readonly pending = new Map<string, Promise<void>>();
 
   /**
    * Creates a new CommerceTracker instance.
@@ -68,27 +69,40 @@ export class CommerceTracker {
    * Tracks a purchase once per transaction ID; a duplicate within the TTL is not
    * sent. The queue is flushed at once: a redirect may follow the purchase.
    */
-  purchase(
+  async purchase(
     params: Omit<PurchaseEventParams, 'measurementId'> & {
       measurementId?: string;
       transactionId: string;
       items: CommerceItemInput[];
     }
   ) {
-    const measurementId = getMeasurementId(params, this.client);
-    const fullParams: PurchaseEventParams = {
-      ...params,
-      measurementId,
-    };
-    if (!this.transactionRegistry.claim(params.transactionId)) {
-      this.onDuplicateWarning(
-        `[GA] duplicate transaction not sent: ${params.transactionId}`
-      );
-      return Promise.resolve();
+    if (this.client.getState().disabled) {
+      return;
     }
-    return this.client.track(buildPurchaseEvent(fullParams), {
-      forceFlush: true,
+    const { transactionId } = params;
+    const pending = this.pending.get(transactionId);
+    if (pending) {
+      return pending;
+    }
+    if (this.transactionRegistry.has(transactionId)) {
+      this.onDuplicateWarning(
+        `[GA] duplicate transaction not sent: ${transactionId}`
+      );
+      return;
+    }
+
+    const payload = buildPurchaseEvent({
+      ...params,
+      measurementId: getMeasurementId(params, this.client),
     });
+    const sending = this.client.track(payload, { forceFlush: true });
+    this.pending.set(transactionId, sending);
+    try {
+      await sending;
+      this.transactionRegistry.add(transactionId);
+    } finally {
+      this.pending.delete(transactionId);
+    }
   }
 
   addToCart(

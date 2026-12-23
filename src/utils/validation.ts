@@ -159,11 +159,14 @@ function validateItems(value: unknown) {
           });
         }
         if (!isPrimitive(fieldValue)) {
-          throw new ValidationError('Item parameter values must be primitives', {
-            key: ITEMS_PARAMETER,
-            index,
-            field,
-          });
+          throw new ValidationError(
+            'Item parameter values must be primitives',
+            {
+              key: ITEMS_PARAMETER,
+              index,
+              field,
+            }
+          );
         }
         if (
           typeof fieldValue === 'string' &&

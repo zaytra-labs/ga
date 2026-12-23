@@ -23,7 +23,6 @@ import { EventQueue } from './EventQueue';
 import {
   type AnalyticsClientOptions,
   type AnalyticsInternalState,
-  type PendingEvent,
   type RetryStrategy,
 } from '../types/core';
 
@@ -69,6 +68,8 @@ export class AnalyticsClient {
   };
   private readonly eventQueue: EventQueue;
   private initPromise?: Promise<void>;
+  private readonly pending = new Set<Promise<void>>();
+  private identityUpdate?: Promise<void>;
 
   /**
    * Creates a new AnalyticsClient instance.
@@ -112,6 +113,7 @@ export class AnalyticsClient {
         batchingEnabled: this.isBatchingEnabled(),
       },
       {
+        canFlush: () => this.state.status === 'ready' && !this.config.disabled,
         send: (payload) => this.sendWithRetry(payload),
         onEvent: (payload) => this.hooks.onEvent?.(payload),
         onFlush: (count) => this.hooks.onFlush?.(count),
@@ -182,6 +184,9 @@ export class AnalyticsClient {
       features: nextFeatures,
     };
 
+    if (patch.disabled) {
+      this.eventQueue.clear(new Error('Analytics disabled'));
+    }
     if (patch.features?.batching) {
       this.batchSize = patch.features.batching.size ?? this.batchSize;
       this.batchTimeoutMs =
@@ -253,13 +258,21 @@ export class AnalyticsClient {
       this.state.status = 'loading';
       try {
         await this.adapter.load(this.config);
+        this.assertCanTrack();
+        if (this.config.disabled) {
+          this.state.status = 'idle';
+          return;
+        }
         this.state.status = 'ready';
         this.hooks.onReady?.();
         this.debugChannel.emit({ type: 'ready' });
         await this.flush({ force: true });
       } catch (error) {
-        this.state.status = 'idle';
-        this.handleError(normalizeError(error));
+        if (this.getState().status !== 'destroyed') {
+          this.state.status = 'idle';
+          this.eventQueue.clear(normalizeError(error));
+          this.handleError(normalizeError(error));
+        }
         throw error;
       } finally {
         // Clear promise after completion to allow re-initialization if needed
@@ -304,6 +317,40 @@ export class AnalyticsClient {
     options: TrackOptions = {}
   ): Promise<void> {
     this.assertCanTrack();
+    if (this.config.disabled) {
+      return;
+    }
+    let normalized: EventPayload;
+    try {
+      normalized = this.normalizePayload(payload);
+    } catch (error) {
+      this.handleError(normalizeError(error));
+      throw error;
+    }
+
+    const beforeSend = this.identityUpdate;
+    const sending = options.skipQueue
+      ? this.sendImmediately(normalized, beforeSend)
+      : new Promise<void>((resolve, reject) => {
+          this.eventQueue.enqueue({
+            payload: normalized,
+            beforeSend,
+            resolve,
+            reject,
+          });
+          if (options.forceFlush) {
+            this.flush({ force: true }).catch(reject);
+          }
+        });
+    this.pending.add(sending);
+    try {
+      await sending;
+    } finally {
+      this.pending.delete(sending);
+    }
+  }
+
+  private normalizePayload(payload: EventPayload): EventPayload {
     const measurementId = payload.measurementId ?? this.config.measurementId;
     validateMeasurementId(measurementId);
     validateEventName(payload.name);
@@ -313,29 +360,23 @@ export class AnalyticsClient {
     });
     validateParameters(sanitizedParams);
 
-    const normalized: EventPayload = {
+    return {
       ...payload,
       measurementId,
       params: sanitizedParams,
     };
+  }
 
-    // If skipQueue is set but client is not ready, fail early
-    if (options.skipQueue && !canTrack(this.getState())) {
+  private async sendImmediately(
+    normalized: EventPayload,
+    beforeSend?: Promise<void>
+  ) {
+    if (!canTrack(this.getState())) {
       throw new Error('Analytics client is not ready');
     }
-
-    // Always queue if not ready or skipQueue is false
-    // This prevents race conditions between state check and send
-    if (!options.skipQueue || !canTrack(this.getState())) {
-      return new Promise<void>((resolve, reject) => {
-        this.enqueue({ payload: normalized, resolve, reject });
-        if (options.forceFlush) {
-          this.flush({ force: true }).catch(reject);
-        }
-      });
+    if (beforeSend) {
+      await beforeSend;
     }
-
-    // Send immediately only when skipQueue=true AND client is ready
     try {
       await this.sendWithRetry(normalized);
       this.hooks.onEvent?.(normalized);
@@ -361,7 +402,7 @@ export class AnalyticsClient {
    * @param userId - Stable, non-personal user identifier.
    */
   setUserId(userId: string | null): void {
-    this.command('set', { user_id: userId });
+    this.setIdentity({ user_id: userId });
   }
 
   /**
@@ -372,7 +413,7 @@ export class AnalyticsClient {
   setUserProperties(
     properties: Record<string, string | number | boolean | null>
   ): void {
-    this.command('set', 'user_properties', properties);
+    this.setIdentity('user_properties', { ...properties });
   }
 
   /**
@@ -418,8 +459,32 @@ export class AnalyticsClient {
     }
   }
 
-  private enqueue(event: PendingEvent) {
-    this.eventQueue.enqueue(event);
+  // Keep identity changes between the events that precede and follow them.
+  // Consent updates must take effect immediately, even during retries.
+  private setIdentity(...args: unknown[]): void {
+    if (this.config.disabled || this.state.status === 'destroyed') {
+      return;
+    }
+    if (!this.pending.size && !this.identityUpdate) {
+      this.command('set', ...args);
+      return;
+    }
+    const earlier = [...this.pending];
+    // The next identity change only needs to wait for this update and newer events.
+    this.pending.clear();
+    if (this.identityUpdate) {
+      earlier.push(this.identityUpdate);
+    }
+    const update = Promise.allSettled(earlier).then(() => {
+      this.command('set', ...args);
+      if (this.identityUpdate === update) {
+        this.identityUpdate = undefined;
+      }
+    });
+    this.identityUpdate = update;
+    void this.flush({ force: true }).catch(() => {
+      // The queue reports failures through the error hook.
+    });
   }
 
   private isBatchingEnabled() {
@@ -428,6 +493,10 @@ export class AnalyticsClient {
 
   private async sendWithRetry(payload: EventPayload) {
     await this.retryStrategy.execute(async () => {
+      this.assertCanTrack();
+      if (this.config.disabled) {
+        throw new Error('Analytics disabled');
+      }
       await this.adapter.send(payload);
     });
   }

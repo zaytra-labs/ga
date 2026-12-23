@@ -426,9 +426,48 @@ describe('domain functions', () => {
         getItem: (key: string) => store.get(key) ?? null,
         setItem: (key: string, value: string) => void store.set(key, value),
       };
-      expect(new TransactionRegistry(undefined, storage).claim('T1')).toBe(true);
+      expect(new TransactionRegistry(undefined, storage).claim('T1')).toBe(
+        true
+      );
       // A new registry, as after a page reload, reads the stored ID
-      expect(new TransactionRegistry(undefined, storage).claim('T1')).toBe(false);
+      expect(new TransactionRegistry(undefined, storage).claim('T1')).toBe(
+        false
+      );
+    });
+
+    it('merges newer IDs before persisting and expires them without background timers', () => {
+      vi.useFakeTimers();
+      try {
+        let data = '{}';
+        const storage = {
+          getItem: () => data,
+          setItem: (_key: string, value: string) => {
+            data = value;
+          },
+        };
+        const first = new TransactionRegistry(100, storage);
+        const second = new TransactionRegistry(100, storage);
+        first.add('first');
+        vi.advanceTimersByTime(60);
+        second.add('second');
+        first.add('third');
+        expect(Object.keys(JSON.parse(data)).sort()).toEqual([
+          'first',
+          'second',
+          'third',
+        ]);
+        vi.advanceTimersByTime(50);
+        second.add('fourth');
+        expect(Object.keys(JSON.parse(data)).sort()).toEqual([
+          'fourth',
+          'second',
+          'third',
+        ]);
+        expect(first.has('first')).toBe(false);
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('does not warn on unique transactions', () => {

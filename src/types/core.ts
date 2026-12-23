@@ -17,6 +17,8 @@ declare global {
  * @internal
  */
 export interface PendingEvent {
+  /** Identity updates ordered before this event. */
+  beforeSend?: Promise<void>;
   payload: EventPayload;
   resolve: () => void;
   reject: (error: Error) => void;

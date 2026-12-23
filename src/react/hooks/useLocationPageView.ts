@@ -27,15 +27,23 @@ export function useLocationPageView(
   getParams: () => Omit<PageEventParams, 'measurementId'>
 ) {
   const tracker = useGATracker();
-  const getParamsRef = useRef(getParams);
-  getParamsRef.current = getParams;
-  const trackedKeyRef = useRef<string | null>(null);
+  const last = useRef<{ key: string; tracker: typeof tracker } | null>(null);
 
   useEffect(() => {
-    if (locationKey === null || trackedKeyRef.current === locationKey) {
+    if (
+      locationKey === null ||
+      tracker.getAnalyticsClient().getState().disabled ||
+      (last.current?.key === locationKey && last.current.tracker === tracker)
+    ) {
       return;
     }
-    trackedKeyRef.current = locationKey;
-    void tracker.pageView(getParamsRef.current());
-  }, [locationKey, tracker]);
+    const attempt = { key: locationKey, tracker };
+    last.current = attempt;
+    void tracker.pageView(getParams()).catch(() => {
+      // Only release this attempt. A later navigation may already be in flight.
+      if (last.current === attempt) {
+        last.current = null;
+      }
+    });
+  }, [locationKey, tracker, getParams]);
 }

@@ -8,8 +8,13 @@ import { type GAPlatformAdapter } from '../types/platform';
 import { validateMeasurementId } from '../utils/validation';
 
 const GTAG_BASE_URL = 'https://www.googletagmanager.com/gtag/js?id=';
-const scriptRegistry = new Map<string, Promise<void>>();
-const nodeRegistry = new Map<string, HTMLScriptElement>();
+interface ScriptEntry {
+  script: HTMLScriptElement;
+  owners: Set<BrowserGtagAdapter>;
+  loaded: Promise<void>;
+  cancel: () => void;
+}
+const scriptRegistry = new Map<string, ScriptEntry>();
 /** Consent Mode default is set once per page, before the first `config`. */
 let consentDefaultSent = false;
 
@@ -44,21 +49,24 @@ export class BrowserGtagAdapter implements GAPlatformAdapter {
 
     const existing = scriptRegistry.get(config.measurementId);
     if (existing) {
-      return existing;
+      existing.owners.add(this);
+      return existing.loaded;
     }
 
-    const task = new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script');
-      script.async = true;
-
-      // Set up event handlers BEFORE appending to DOM to prevent race conditions
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `${GTAG_BASE_URL}${encodeURIComponent(config.measurementId)}`;
+    let cancel!: () => void;
+    const loaded = new Promise<void>((resolve, reject) => {
+      cancel = () =>
+        reject(new Error('Google Analytics script load cancelled'));
       script.onload = () => {
         this.bootstrapGtag(config);
         resolve();
       };
       script.onerror = () => {
         scriptRegistry.delete(config.measurementId);
-        nodeRegistry.delete(config.measurementId);
+        script.remove();
         reject(
           new AdapterError(
             'Failed to load Google Analytics script',
@@ -67,15 +75,17 @@ export class BrowserGtagAdapter implements GAPlatformAdapter {
           )
         );
       };
-
-      script.src = `${GTAG_BASE_URL}${encodeURIComponent(config.measurementId)}`;
-      document.head.appendChild(script);
-      nodeRegistry.set(config.measurementId, script);
-      this.bootstrapDataLayer(config);
     });
 
-    scriptRegistry.set(config.measurementId, task);
-    return task;
+    this.bootstrapDataLayer(config);
+    document.head.appendChild(script);
+    scriptRegistry.set(config.measurementId, {
+      script,
+      loaded,
+      cancel,
+      owners: new Set([this]),
+    });
+    return loaded;
   }
 
   /**
@@ -141,12 +151,15 @@ export class BrowserGtagAdapter implements GAPlatformAdapter {
    * dataLayer globals as they may be used by other GA scripts on the page.
    */
   destroy(config: GA4Config): void {
-    const script = nodeRegistry.get(config.measurementId);
-    if (script?.parentNode) {
-      script.parentNode.removeChild(script);
+    const entry = scriptRegistry.get(config.measurementId);
+    if (!entry?.owners.delete(this) || entry.owners.size > 0) {
+      return;
     }
-    nodeRegistry.delete(config.measurementId);
     scriptRegistry.delete(config.measurementId);
+    entry.script.onload = null;
+    entry.script.onerror = null;
+    entry.script.remove();
+    entry.cancel();
 
     // Note: We intentionally don't remove gtag and dataLayer globals
     // as they might be used by other GA scripts or properties on the page
@@ -196,7 +209,7 @@ export class BrowserGtagAdapter implements GAPlatformAdapter {
 
     if (config.consent && !consentDefaultSent) {
       consentDefaultSent = true;
-      window.gtag?.('consent', 'default', config.consent);
+      window.gtag('consent', 'default', config.consent);
     }
   }
 

@@ -19,8 +19,6 @@ export type TransactionStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export class TransactionRegistry {
   private readonly transactions = new Map<string, number>();
   private readonly ttlMs: number;
-  private cleanupTimer?: ReturnType<typeof setTimeout>;
-  private isCleared = false;
 
   constructor(
     ttlMs: number = DEFAULT_TTL_MS,
@@ -28,28 +26,16 @@ export class TransactionRegistry {
     private readonly storageKey: string = DEFAULT_STORAGE_KEY
   ) {
     this.ttlMs = ttlMs;
-    this.load();
-    this.scheduleCleanup();
   }
 
   has(transactionId: string): boolean {
-    this.load();
-    const timestamp = this.transactions.get(transactionId);
-    if (!timestamp) {
-      return false;
-    }
-
-    // Check if entry is expired
-    if (Date.now() - timestamp > this.ttlMs) {
-      this.transactions.delete(transactionId);
-      this.persist();
-      return false;
-    }
-
-    return true;
+    this.refresh();
+    return this.transactions.has(transactionId);
   }
 
   add(transactionId: string): void {
+    // Another tracker may have completed a purchase since our last read.
+    this.refresh();
     this.transactions.set(transactionId, Date.now());
     this.persist();
   }
@@ -68,12 +54,7 @@ export class TransactionRegistry {
   }
 
   clear(): void {
-    this.isCleared = true;
     this.transactions.clear();
-    if (this.cleanupTimer) {
-      clearTimeout(this.cleanupTimer);
-      this.cleanupTimer = undefined;
-    }
   }
 
   guard(
@@ -82,6 +63,17 @@ export class TransactionRegistry {
   ): void {
     if (!this.claim(transactionId)) {
       warn(`[GA] duplicate transaction detected: ${transactionId}`);
+    }
+  }
+
+  // Prune on access instead of starting timers during React rendering.
+  private refresh(): void {
+    this.load();
+    const now = Date.now();
+    for (const [id, timestamp] of this.transactions) {
+      if (now - timestamp > this.ttlMs) {
+        this.transactions.delete(id);
+      }
     }
   }
 
@@ -96,7 +88,11 @@ export class TransactionRegistry {
         return;
       }
       for (const [id, timestamp] of Object.entries(stored)) {
-        if (typeof timestamp === 'number' && !this.transactions.has(id)) {
+        if (
+          typeof timestamp === 'number' &&
+          Number.isFinite(timestamp) &&
+          timestamp > (this.transactions.get(id) ?? -Infinity)
+        ) {
           this.transactions.set(id, timestamp);
         }
       }
@@ -117,40 +113,5 @@ export class TransactionRegistry {
     } catch {
       // Storage full or blocked: the in-memory registry still applies.
     }
-  }
-
-  private scheduleCleanup(): void {
-    if (this.isCleared) {
-      return;
-    }
-    // Run cleanup every hour
-    const timer = setTimeout(
-      () => {
-        if (!this.isCleared) {
-          this.cleanup();
-          this.scheduleCleanup();
-        }
-      },
-      60 * 60 * 1000
-    );
-    this.cleanupTimer = timer;
-
-    // Double-check cleared state after creating timer to prevent race condition
-    // If clear() was called between the check and timer creation, clean up immediately
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    if (this.isCleared) {
-      clearTimeout(timer);
-      this.cleanupTimer = undefined;
-    }
-  }
-
-  private cleanup(): void {
-    const now = Date.now();
-    for (const [id, timestamp] of this.transactions.entries()) {
-      if (now - timestamp > this.ttlMs) {
-        this.transactions.delete(id);
-      }
-    }
-    this.persist();
   }
 }

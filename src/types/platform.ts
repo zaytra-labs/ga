@@ -1,8 +1,4 @@
-import {
-  type EventPayload,
-  type GA4Config,
-  type GtagCommand,
-} from './common';
+import { type EventPayload, type GA4Config, type GtagCommand } from './common';
 
 /**
  * Platform adapter interface for Google Analytics.

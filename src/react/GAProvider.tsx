@@ -67,7 +67,11 @@ export const GAProvider = ({
   const configRef = useRef<GA4Config>(config);
   const hooksRef = useRef<AnalyticsClientHooks | undefined>(hooks);
   const adapterRef = useRef<GAPlatformAdapter>(adapter);
-  const mountedClientRef = useRef<AnalyticsClient | null>(null);
+  const disposal = useRef<{
+    client: AnalyticsClient;
+    timer: ReturnType<typeof setTimeout>;
+    dispose: () => void;
+  } | null>(null);
 
   const client = useMemo(() => {
     // Helper function to safely compare features objects
@@ -148,24 +152,31 @@ export const GAProvider = ({
     return clientRef.current;
   }, [adapter, config, hooks, debugChannel]);
 
+  const tracker = useMemo(() => new GATracker(client), [client]);
+
   useEffect(() => {
-    mountedClientRef.current = client;
+    const previous = disposal.current;
+    if (previous) {
+      clearTimeout(previous.timer);
+      disposal.current = null;
+      // StrictMode replays the same client. A replacement must release the
+      // previous client before loading a potentially shared adapter.
+      if (previous.client !== client) {
+        previous.dispose();
+      }
+    }
     void client.init().catch(() => {
       // Errors reach the client's onError hook and debug channel.
     });
     return () => {
-      mountedClientRef.current = null;
-      // StrictMode unmounts and remounts at once with the same client: destroy it
-      // only when no effect took it back before the next task.
-      setTimeout(() => {
-        if (mountedClientRef.current !== client) {
-          client.destroy();
-        }
-      }, 0);
+      const dispose = () => {
+        tracker.destroy();
+        client.destroy();
+      };
+      const timer = setTimeout(dispose, 0);
+      disposal.current = { client, timer, dispose };
     };
-  }, [client]);
-
-  const tracker = useMemo(() => new GATracker(client), [client]);
+  }, [client, tracker]);
 
   const value = useMemo(
     () => ({

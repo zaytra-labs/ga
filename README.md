@@ -115,8 +115,10 @@ export function PurchaseButton() {
 }
 ```
 
-`purchase()` suppresses repeated transaction IDs for 24 hours within its registry
-and requests an immediate queue flush. Persistence across reloads is opt-in via
+`purchase()` requests a flush as soon as the client is ready. Concurrent calls
+with the same transaction ID share the result. A successful handoff to the adapter
+suppresses repeats for 24 hours. You can retry failed attempts.
+Persistence across reloads is opt-in via
 `transactionStorage`. This is a local duplicate guard, not a delivery guarantee;
 see [purchase semantics](docs/integration.md#purchase-deduplication).
 
@@ -215,9 +217,10 @@ Typed inputs and their required fields are defined in
 `updateConsent(state)`, `setUserId(id)`, `setUserProperties(properties)`, and
 `destroy()`.
 
-`track` normally queues until initialization and batching allow a send.
-`{ forceFlush: true }` requests a flush after enqueueing. `{ skipQueue: true }`
-requires a ready client and otherwise rejects.
+`track` queues events until initialization and batching allow a send.
+`{ forceFlush: true }` drains the queue once the adapter is ready.
+`{ skipQueue: true }` requires a ready client and otherwise rejects.
+Disabled clients ignore new events. Disabling a client rejects queued events.
 
 ## Validation and sanitization
 

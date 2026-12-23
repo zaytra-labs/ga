@@ -47,8 +47,9 @@ Mount this inside `GAProvider`. A new key triggers a page view; the current key 
 remembered for that hook instance, including React StrictMode effect replay.
 Navigating A → B → A tracks A again. `null` skips tracking and retains the last
 tracked key, so null → the same previous key does not force another page view.
-Changing only the callback or page metadata does not retrack the same key. Delay
-with `null` until route metadata is ready if the event needs it.
+Changing only the callback or metadata does not repeat a successful page view.
+After rejection, a new callback with corrected parameters can retry the same key.
+Use `null` until route metadata is ready if the event needs it.
 
 ### Next.js Pages Router
 
@@ -167,7 +168,10 @@ commands also exist on `AnalyticsClient` and may be queued before script loading
 finishes. An optional custom adapter must implement `command` to support them.
 They are ignored when the client is disabled or destroyed.
 
-These are global `gtag` commands, not isolated per tracker. Use a non-personal user
+On one client, identity changes wait for earlier sends and retries to finish.
+Later events wait for the identity change, including events with `skipQueue`.
+Consent updates take effect immediately. Multiple clients still share global
+`gtag` state. Use a non-personal user
 identifier and avoid including credentials or personal data in command values.
 The library does not persist consent choices or implement a consent banner.
 
@@ -180,10 +184,12 @@ initialization and use the explicit consent/identity methods for later updates.
 ## Purchase deduplication
 
 Call `tracker.purchase({ transactionId, items, ... })` after order confirmation.
-It claims the transaction ID before building and tracking the event. Repeated
-claims within the default 24-hour TTL resolve without sending and log a warning.
-The first attempt requests a queue flush immediately, including when batching is
-enabled; if the client is still loading, its initialization flushes queued events.
+Concurrent calls on the same tracker for one transaction ID share the pending
+send and its outcome. Purchases request a flush as soon as the client is ready.
+Only a successful handoff to the adapter starts the 24-hour duplicate window.
+Repeated IDs during that window resolve without sending and log a warning.
+A failed attempt can be retried with the same ID. Disabled clients ignore new
+purchases. Disabling a client rejects queued events.
 
 For deduplication across reloads, provide browser storage explicitly:
 
@@ -217,13 +223,13 @@ The storage contract is `Pick<Storage, 'getItem' | 'setItem'>`. The default key 
 `shopana_ga_transactions`; transaction IDs are not namespaced by measurement ID.
 Supply a namespaced storage wrapper when unrelated properties share an origin.
 Storage read, parse, or write failures fall back to the in-memory registry.
-`tracker.destroy()` clears its in-memory registry and cleanup timer but leaves
-persisted IDs available for a later tracker.
+The tracker prunes expired IDs on access and merges stored IDs before writing.
+`tracker.destroy()` clears its in-memory registry and leaves persisted IDs
+available for a later tracker.
 
-This guard suppresses duplicate attempts; it is not an exactly-once protocol.
-Claims are retained even if validation, disabled tracking, or adapter delivery
-prevents the event from being sent. Independent tabs can race, and successful
-`gtag` calls do not acknowledge ingestion by Google. Raw
+Pending attempts live in memory only. Independent tabs can race, and a reload
+before the adapter finishes can repeat a purchase. A successful `gtag` call
+does not acknowledge ingestion by Google. Raw
 `client.track({ name: 'purchase', ... })` and the event builder alone do not provide
 the tracker's suppression behavior.
 
