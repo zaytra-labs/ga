@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
-import React, { ReactNode } from 'react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import React, { ReactNode, StrictMode } from 'react';
 import { GAProvider } from './GAProvider';
 import { useAnalyticsClient, useGATracker } from './hooks/useAnalyticsClient';
 import { useAutoPageView } from './hooks/useAutoPageView';
@@ -92,8 +92,28 @@ describe('React integration', () => {
 
       unmount();
 
-      // Adapter should be destroyed
-      expect(adapter.isReady()).toBe(false);
+      // Adapter is destroyed on the next task, after a StrictMode remount could take it back
+      await waitFor(() => {
+        expect(adapter.isReady()).toBe(false);
+      });
+    });
+
+    it('keeps the client through a StrictMode remount', async () => {
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <StrictMode>
+          <GAProvider config={config} adapterFactory={() => adapter}>
+            {children}
+          </GAProvider>
+        </StrictMode>
+      );
+
+      const { result } = renderHook(() => useAnalyticsClient(), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.getState().status).toBe('ready');
+      });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(result.current.getState().status).toBe('ready');
     });
 
     it('recreates client when config changes', async () => {
@@ -685,51 +705,27 @@ describe('React integration', () => {
 
       const debugChannel = result.current.debugChannel;
 
-      // Emit 10 events one by one with small delays to ensure they're processed
-      for (let i = 0; i < 10; i++) {
-        debugChannel.emit({
-          type: 'event',
-          payload: {
-            name: 'test_event',
-            measurementId: config.measurementId,
-            params: { index: i },
-          },
-        });
-        // Small delay to allow React to process state updates
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-
-      // Wait for all events to be processed
-      await waitFor(
-        () => {
-          expect(result.current.debugStream.length).toBeGreaterThanOrEqual(10);
-        },
-        { timeout: 3000 }
-      );
-
-      const eventsBeforeLimitChange = result.current.debugStream.length;
-      expect(eventsBeforeLimitChange).toBeGreaterThanOrEqual(10);
-
-      // Decrease limit to 5
-      rerender({ limit: 5 });
-
-      await waitFor(
-        () => {
-          expect(result.current.debugStream.length).toBeLessThanOrEqual(5);
-        },
-        { timeout: 1000 }
-      );
-
-      // Should keep the last 5 events
-      if (result.current.debugStream.length > 0) {
-        const lastIndex = result.current.debugStream.length - 1;
-        const lastEvent = result.current.debugStream[lastIndex];
-        if (lastEvent.type === 'event') {
-          expect(lastEvent.payload?.params).toMatchObject({
-            index: eventsBeforeLimitChange - 1,
+      act(() => {
+        for (let i = 0; i < 10; i++) {
+          debugChannel.emit({
+            type: 'event',
+            payload: {
+              name: 'test_event',
+              measurementId: config.measurementId,
+              params: { index: i },
+            },
           });
         }
-      }
+      });
+      expect(result.current.debugStream).toHaveLength(10);
+
+      rerender({ limit: 5 });
+      expect(result.current.debugStream).toHaveLength(5);
+      expect(
+        result.current.debugStream.map((event) =>
+          event.type === 'event' ? event.payload.params?.['index'] : undefined
+        )
+      ).toEqual([5, 6, 7, 8, 9]);
     });
 
     it('throws when used outside GAProvider', () => {

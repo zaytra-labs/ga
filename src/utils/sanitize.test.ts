@@ -174,7 +174,7 @@ describe('sanitizeParameters', () => {
       password: 'secret',
       page_path: '/home',
       timestamp: new Date('2024-01-01'),
-      items: [1, 2, 3],
+      item_ids: [1, 2, 3],
       metadata: { nested: 'object' },
       tags: ['tag1', 'tag2'],
       price: 99.99,
@@ -187,11 +187,25 @@ describe('sanitizeParameters', () => {
       user_id: '123',
       page_path: '/home',
       timestamp: '2024-01-01T00:00:00.000Z',
-      items: [1, 2, 3],
+      item_ids: [1, 2, 3],
       tags: ['tag1', 'tag2'],
       price: 99.99,
       quantity: 0,
       enabled: false,
     });
+  });
+
+  it('keeps ecommerce items as flat objects', () => {
+    const result = sanitizeParameters({
+      items: [
+        { item_id: 'a', price: 10, quantity: 2, nested: { x: 1 }, token: 't' },
+        'not-an-item',
+        { item_id: 'b', item_category: 'c' },
+      ],
+    });
+    expect(result.items).toEqual([
+      { item_id: 'a', price: 10, quantity: 2 },
+      { item_id: 'b', item_category: 'c' },
+    ]);
   });
 });

@@ -85,6 +85,28 @@ describe('platform adapters', () => {
       expect(adapter.isReady()).toBe(false);
     });
 
+    it('queues gtag calls as Arguments objects', () => {
+      const adapter = new BrowserGtagAdapter();
+      void adapter.load({ measurementId: 'G-TEST123' }).catch(() => {});
+
+      window.gtag?.('event', 'test_event', { a: 1 });
+
+      const entry = (window.dataLayer ?? []).at(-1);
+      expect(Array.isArray(entry)).toBe(false);
+      expect(Object.prototype.toString.call(entry)).toBe('[object Arguments]');
+    });
+
+    it('queues set commands before the script loads', () => {
+      const adapter = new BrowserGtagAdapter();
+
+      adapter.command({ measurementId: 'G-TEST456' }, 'set', {
+        user_id: 'u1',
+      });
+
+      const entry = (window.dataLayer ?? []).at(-1) as ArrayLike<unknown>;
+      expect(Array.from(entry)).toEqual(['set', { user_id: 'u1' }]);
+    });
+
     it('send throws if not ready', async () => {
       const adapter = new BrowserGtagAdapter();
 

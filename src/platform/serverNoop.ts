@@ -26,6 +26,11 @@ export class ServerNoopAdapter implements GAPlatformAdapter {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-empty-function
+  command(_config: GA4Config): void {
+    // No-op implementation for server-side rendering
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-empty-function
   destroy(_config: GA4Config): void {
     // No-op implementation for server-side rendering
   }

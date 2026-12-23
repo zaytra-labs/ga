@@ -44,7 +44,8 @@ import { getMeasurementId } from './utils';
  * @public
  */
 export class CommerceTracker {
-  private readonly transactionRegistry = new TransactionRegistry();
+  private readonly transactionRegistry: TransactionRegistry;
+  private readonly pending = new Map<string, Promise<void>>();
 
   /**
    * Creates a new CommerceTracker instance.
@@ -57,27 +58,51 @@ export class CommerceTracker {
     private readonly onDuplicateWarning: (
       message: string
     ) => void = console.warn
-  ) {}
+  ) {
+    this.transactionRegistry = new TransactionRegistry(
+      undefined,
+      client.getConfig().transactionStorage
+    );
+  }
 
-  purchase(
+  /**
+   * Tracks a purchase once per transaction ID; a duplicate within the TTL is not
+   * sent. The queue is flushed at once: a redirect may follow the purchase.
+   */
+  async purchase(
     params: Omit<PurchaseEventParams, 'measurementId'> & {
       measurementId?: string;
       transactionId: string;
       items: CommerceItemInput[];
     }
   ) {
-    const measurementId = getMeasurementId(params, this.client);
-    const fullParams: PurchaseEventParams = {
+    if (this.client.getState().disabled) {
+      return;
+    }
+    const { transactionId } = params;
+    const pending = this.pending.get(transactionId);
+    if (pending) {
+      return pending;
+    }
+    if (this.transactionRegistry.has(transactionId)) {
+      this.onDuplicateWarning(
+        `[GA] duplicate transaction not sent: ${transactionId}`
+      );
+      return;
+    }
+
+    const payload = buildPurchaseEvent({
       ...params,
-      measurementId,
-    };
-    return this.client.track(
-      buildPurchaseEvent(
-        fullParams,
-        this.transactionRegistry,
-        this.onDuplicateWarning
-      )
-    );
+      measurementId: getMeasurementId(params, this.client),
+    });
+    const sending = this.client.track(payload, { forceFlush: true });
+    this.pending.set(transactionId, sending);
+    try {
+      await sending;
+      this.transactionRegistry.add(transactionId);
+    } finally {
+      this.pending.delete(transactionId);
+    }
   }
 
   addToCart(

@@ -135,6 +135,7 @@ describe('trackers', () => {
       });
 
       expect(warn).toHaveBeenCalled();
+      expect(adapter.sentEvents()).toHaveLength(1);
     });
 
     it('uses client measurement ID by default', async () => {

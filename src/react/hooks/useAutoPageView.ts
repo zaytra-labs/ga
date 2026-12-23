@@ -57,11 +57,14 @@ export function useAutoPageView(router?: RouterLike) {
       return;
     }
 
-    const initialPageViewTrackedRef = { current: false };
+    let active = true;
+    let tracked = false;
 
     const handler = (path: string) => {
-      void trackerRef.current.pageView({ path });
-      initialPageViewTrackedRef.current = true;
+      void trackerRef.current.pageView({ path }).catch(() => {
+        // Validation and delivery errors reach the client error hook.
+      });
+      tracked = true;
     };
 
     // Subscribe to route changes
@@ -70,7 +73,7 @@ export function useAutoPageView(router?: RouterLike) {
     // Track initial page view after a microtask to ensure route change event
     // has a chance to fire first (if it's going to fire synchronously)
     void Promise.resolve().then(() => {
-      if (!initialPageViewTrackedRef.current) {
+      if (active && !tracked) {
         const initialPath =
           router.currentPath ??
           (typeof window !== 'undefined' ? window.location.pathname : '/');
@@ -79,6 +82,7 @@ export function useAutoPageView(router?: RouterLike) {
     });
 
     return () => {
+      active = false;
       if (typeof unsubscribe === 'function') {
         unsubscribe();
       } else {

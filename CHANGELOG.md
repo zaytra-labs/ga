@@ -3,6 +3,7 @@
 ## [0.0.1-alpha] - 2025-11-19
 
 ### Added
+
 - Initial alpha release
 - Type-safe Google Analytics 4 (GA4) tracking library
 - React and Next.js support with hooks (`useGATracker`, `useAutoPageView`, `useGADebugStream`)
@@ -16,6 +17,7 @@
 - Support for page tracking, engagement, auth events, content tracking, video tracking, and error tracking
 
 ### Fixed
+
 - Unhandled promise rejections in RetryController tests
 - Code formatting issues
 
