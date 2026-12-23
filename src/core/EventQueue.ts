@@ -8,6 +8,7 @@ import { DEFAULT_MAX_QUEUE_SIZE } from './constants';
  * @internal
  */
 interface EventQueueDependencies {
+  canFlush?: () => boolean;
   send: (payload: PendingEvent['payload']) => Promise<void>;
   onEvent?: (payload: PendingEvent['payload']) => void;
   onFlush?: (count: number) => void;
@@ -64,6 +65,10 @@ export class EventQueue {
     }
 
     this.queue.push(event);
+    // Initialization will explicitly drain the queue once the adapter is ready.
+    if (this.deps.canFlush?.() === false) {
+      return;
+    }
     if (this.settings.batchingEnabled) {
       this.scheduleFlush();
       return;
@@ -104,7 +109,7 @@ export class EventQueue {
           return;
         }
 
-        if (!this.queue.length) {
+        if (!this.queue.length || this.deps.canFlush?.() === false) {
           return;
         }
 
@@ -189,13 +194,12 @@ export class EventQueue {
    * Cancels any scheduled flushes and rejects all pending event promises
    * to prevent memory leaks.
    */
-  clear() {
+  clear(error = new Error('Queue cleared')) {
     this.clearFlushTimer();
     this.isFlushing = false;
 
     // Reject all pending events to prevent memory leaks
     // Silently reject to avoid unhandled rejection warnings
-    const error = new Error('Queue cleared');
     for (const event of this.queue) {
       // Wrap in try-catch to prevent unhandled rejection warnings
       try {
@@ -246,6 +250,9 @@ export class EventQueue {
 
   private async processEvent(event: PendingEvent) {
     try {
+      if (event.beforeSend) {
+        await event.beforeSend;
+      }
       await this.deps.send(event.payload);
       event.resolve();
       this.deps.onEvent?.(event.payload);

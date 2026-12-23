@@ -1,4 +1,10 @@
 type Primitive = string | number | boolean | null | undefined;
+type FlatRecord = Record<string, Primitive>;
+
+/**
+ * The one parameter GA4 accepts as an array of objects: the ecommerce items.
+ */
+export const ITEMS_PARAMETER = 'items';
 
 const SENSITIVE_KEYS =
   /password|token|secret|card|ssn|bearer|api[_-]?key|auth|credential|private[_-]?key|access[_-]?token|refresh[_-]?token|session[_-]?id|authorization/i;
@@ -13,16 +19,21 @@ const SENSITIVE_KEYS =
  * - Removes parameters with sensitive keys (password, token, secret, etc.)
  * - Converts Dates to ISO strings
  * - Filters out non-primitive values (except Dates and arrays of primitives)
+ * - Keeps `items` as an array of flat objects, the GA4 ecommerce items
  * - Removes invalid numbers (NaN, Infinity)
  *
  * @public
  */
 export function sanitizeParameters(
   input: Record<string, unknown> = {}
-): Record<string, Primitive | Primitive[]> {
-  const result: Record<string, Primitive | Primitive[]> = {};
+): Record<string, Primitive | Primitive[] | FlatRecord[]> {
+  const result: Record<string, Primitive | Primitive[] | FlatRecord[]> = {};
   for (const [key, value] of Object.entries(input)) {
     if (SENSITIVE_KEYS.test(key)) {
+      continue;
+    }
+    if (key === ITEMS_PARAMETER && Array.isArray(value)) {
+      result[key] = value.filter(isPlainObject).map(sanitizeItem);
       continue;
     }
     const sanitized = sanitizeValue(value);
@@ -31,6 +42,32 @@ export function sanitizeParameters(
     }
   }
   return result;
+}
+
+/**
+ * An ecommerce item keeps its primitive fields; nested values and sensitive keys are dropped.
+ */
+function sanitizeItem(item: Record<string, unknown>): FlatRecord {
+  const result: FlatRecord = {};
+  for (const [key, value] of Object.entries(item)) {
+    if (SENSITIVE_KEYS.test(key)) {
+      continue;
+    }
+    const sanitized = sanitizeValue(value);
+    if (typeof sanitized !== 'undefined' && !Array.isArray(sanitized)) {
+      result[key] = sanitized;
+    }
+  }
+  return result;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof Date)
+  );
 }
 
 function sanitizeValue(value: unknown): Primitive | Primitive[] | undefined {

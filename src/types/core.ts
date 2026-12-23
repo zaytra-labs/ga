@@ -8,11 +8,7 @@ import { type DebugChannel } from '../utils/debugChannel';
 // Extend Window interface for Google Analytics gtag and dataLayer
 declare global {
   interface Window {
-    gtag?: (
-      command: 'config' | 'event' | 'js' | 'set',
-      targetId: string | Date,
-      config?: Record<string, unknown>
-    ) => void;
+    gtag?: (...args: unknown[]) => void;
     dataLayer?: unknown[];
   }
 }
@@ -21,6 +17,8 @@ declare global {
  * @internal
  */
 export interface PendingEvent {
+  /** Identity updates ordered before this event. */
+  beforeSend?: Promise<void>;
   payload: EventPayload;
   resolve: () => void;
   reject: (error: Error) => void;

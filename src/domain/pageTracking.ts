@@ -15,6 +15,7 @@ export function buildPageViewEvent(params: PageEventParams): EventPayload {
       page_path: params.path,
       page_referrer: params.referrer,
       language: params.language,
+      ...(params.extraParams ?? {}),
     },
   };
 }
