@@ -1,6 +1,6 @@
 {
   "name": "@zaytra/ga",
-  "version": "0.0.1-alpha",
+  "version": "0.0.1",
   "description": "Type-safe Google Analytics 4 (GA4) tracking library for React and Next.js with ecommerce support, event batching, and SSR compatibility",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
